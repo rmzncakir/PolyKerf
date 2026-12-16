@@ -68,12 +68,53 @@ public class StructureTests
                 .Select(_ => new Point64(offset + _random.Next(grid), _random.Next(grid) - offset)));
             OutPt ring = Ring(path);
             var index = new StripeIndex(ring);
+            var pathIndex = new StripeIndex(path);
 
             for (long x = -1; x <= grid; x++)
             for (long y = -1; y <= grid; y++)
             {
                 var pt = new Point64(offset + x, y - offset);
-                Assert.Equal(Geometry.PointInPolygon(pt, path), index.PointInPolygon(pt));
+                PointInPolygonResult expected = Geometry.PointInPolygon(pt, path);
+                Assert.Equal(expected, index.PointInPolygon(pt));
+                Assert.Equal(expected, pathIndex.PointInPolygon(pt));
+            }
+        }
+    }
+
+    [Fact]
+    public void Tree_finds_the_boxes_a_scan_finds()
+    {
+        for (int round = 0; round < 60; round++)
+        {
+            var boxes = new Rect64[_random.Next(1200)];
+
+            for (int i = 0; i < boxes.Length; i++)
+            {
+                long x = _random.Next(300), y = _random.Next(300);
+                boxes[i] = new Rect64(x, y, x + _random.Next(60), y + _random.Next(60));
+            }
+
+            var tree = new BoundsTree(boxes);
+            var active = new HashSet<int>();
+
+            for (int query = 0; query < 30; query++)
+            {
+                for (int i = 0; i < boxes.Length; i++)
+                {
+                    if (_random.Next(4) != 0) continue;
+
+                    bool isActive = _random.Next(2) == 0;
+                    tree.SetActive(i, isActive);
+
+                    if (isActive) active.Add(i);
+                    else active.Remove(i);
+                }
+
+                long left = _random.Next(300), top = _random.Next(300);
+                var box = new Rect64(left, top, left + _random.Next(20), top + _random.Next(20));
+
+                Assert.Equal(Enumerable.Range(0, boxes.Length).Where(i => boxes[i].Contains(box)), tree.Around(box).Order());
+                Assert.Equal(active.Where(i => boxes[i].Intersects(box)).Order(), tree.ActiveTouching(box).Order());
             }
         }
     }
