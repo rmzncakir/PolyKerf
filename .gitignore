@@ -1,0 +1,16 @@
+# Reference clones stay on this machine
+/_ref/
+
+# Build output
+bin/
+obj/
+artifacts/
+TestResults/
+BenchmarkDotNet.Artifacts/
+*.nupkg
+*.snupkg
+
+# IDE
+.vs/
+.idea/
+*.user
