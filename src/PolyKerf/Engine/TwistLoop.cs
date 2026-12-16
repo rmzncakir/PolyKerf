@@ -1,0 +1,192 @@
+/*******************************************************************************
+* Author    :  Angus Johnson                                                   *
+* Website   :  https://www.angusj.com                                          *
+* Copyright :  Angus Johnson 2010-2025                                         *
+* License   :  https://www.boost.org/LICENSE_1_0.txt                           *
+* Modified  :  Translated to C# and changed for PolyKerf. Based on             *
+*              clipper.engine.cpp, Clipper2 C++ 3.0 (commit 7f9b3ac6)          *
+*******************************************************************************/
+
+using System;
+
+namespace PolyKerf;
+
+/// <summary>A small triangular loop left by rounding, with the tests that show whether it's a real region.</summary>
+internal sealed class TwistLoop
+{
+    /// <summary>A point nearer than this to an input edge may lie on either side of the rounded output's boundary.</summary>
+    public const double NearDist = 0.7;
+
+    // relative to the first corner, doubles below this give distances to within a thousandth of a unit
+    private const long LocalLimit = 1L << 40;
+
+    private readonly Point64[] _corners;
+    private readonly int _orient;
+    private readonly long _left, _right, _top, _bottom;
+
+    public TwistLoop(OutPt op)
+    {
+        _corners = [op.Pt, op.Next.Pt, op.Next.Next.Pt];
+
+        foreach (Point64 c in _corners)
+            if (!IsInRange(c) || !IsLocal(c)) return;
+
+        IsUsable = true;
+        _orient = Geometry.CrossProductSign(_corners[0], _corners[1], _corners[2]);
+
+        // the loop's centroid, rounded to half units
+        Point64 ip = _corners[0];
+        Q = new Point64(
+            2 * ip.X + HalfUnits(_corners[1].X - ip.X + _corners[2].X - ip.X),
+            2 * ip.Y + HalfUnits(_corners[1].Y - ip.Y + _corners[2].Y - ip.Y));
+
+        // edges outside these bounds can't come within NearDist of the loop
+        _left = Math.Min(Math.Min(_corners[0].X, _corners[1].X), _corners[2].X) - 1;
+        _right = Math.Max(Math.Max(_corners[0].X, _corners[1].X), _corners[2].X) + 1;
+        _top = Math.Min(Math.Min(_corners[0].Y, _corners[1].Y), _corners[2].Y) - 1;
+        _bottom = Math.Max(Math.Max(_corners[0].Y, _corners[1].Y), _corners[2].Y) + 1;
+    }
+
+    /// <summary>False when the loop is too large, or too far out, for the tests to be reliable.</summary>
+    public bool IsUsable { get; }
+
+    /// <summary>A point inside the loop, in half units.</summary>
+    public Point64 Q { get; }
+
+    public bool IsLocal(Point64 pt) =>
+        Math.Abs(pt.X - _corners[0].X) < LocalLimit && Math.Abs(pt.Y - _corners[0].Y) < LocalLimit;
+
+    /// <summary>Whether the triangle has room for a point NearDist from each of its sides. Only for a triangle with two
+    /// corners at most a unit apart.</summary>
+    public bool HasRoom()
+    {
+        // from the close pair, whose differences are at most 1, the doubled area is exact
+        int k = IsClose(0, 1) ? 0 : IsClose(1, 2) ? 1 : 2;
+        Point64 a = _corners[k], b = _corners[(k + 1) % 3], c = _corners[(k + 2) % 3];
+        long twiceArea = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+        double perimeter = Math.Sqrt(Geometry.DistanceSqr(a, b)) + Math.Sqrt(Geometry.DistanceSqr(b, c)) +
+            Math.Sqrt(Geometry.DistanceSqr(c, a));
+        return Math.Abs(twiceArea) >= NearDist * perimeter;
+    }
+
+    /// <summary>Adds the loop's own winding around Q. Returns false when Q is on the loop.</summary>
+    public bool AddOwnWinding(ref int wind)
+    {
+        for (int i = 0; i < 3; i++)
+            if (!AddEdgeWinding(_corners[i], _corners[(i + 1) % 3], ref wind)) return false;
+
+        return true;
+    }
+
+    /// <summary>Adds the winding of edge a->b around Q. Returns false when Q is on the edge, or when an end is out of
+    /// range and the doubled coordinates could overflow.</summary>
+    public bool AddEdgeWinding(Point64 a, Point64 b, ref int wind)
+    {
+        if (!IsInRange(a) || !IsInRange(b)) return false;
+
+        Point64 a2 = Doubled(a), b2 = Doubled(b), q = Q;
+
+        if (a2.Y <= q.Y == b2.Y <= q.Y)
+            return !(a2.Y == q.Y && (a2.X == q.X || (b2.Y == q.Y && a2.X < q.X != b2.X < q.X)));
+
+        int side = Geometry.CrossProductSign(a2, b2, q);
+
+        if (side == 0) return false;
+        if (b2.Y > a2.Y == side > 0) wind += side;
+
+        return true;
+    }
+
+    /// <summary>Whether a segment may come within NearDist of the loop.</summary>
+    public bool IsInReach(Point64 a, Point64 b) =>
+        Math.Max(a.X, b.X) >= _left && Math.Min(a.X, b.X) <= _right &&
+        Math.Max(a.Y, b.Y) >= _top && Math.Min(a.Y, b.Y) <= _bottom;
+
+    /// <summary>Whether a segment meets the loop's interior or runs along part of one of its sides, by exact separating
+    /// axes.</summary>
+    public bool IsEnteredBy(Point64 a, Point64 b)
+    {
+        if (a == b) return false;
+
+        bool alongSide = false;
+        bool below = false, above = false;
+
+        for (int i = 0; i < 3; i++)
+        {
+            int sideA = Geometry.CrossProductSign(_corners[i], _corners[(i + 1) % 3], a);
+            int sideB = Geometry.CrossProductSign(_corners[i], _corners[(i + 1) % 3], b);
+
+            if (sideA == 0 && sideB == 0) alongSide = true;
+            else if (sideA != _orient && sideB != _orient) return false;
+
+            int side = Geometry.CrossProductSign(a, b, _corners[i]);
+            below |= side < 0;
+            above |= side > 0;
+        }
+
+        return alongSide || (below && above);
+    }
+
+    /// <summary>Whether what u-v cuts off the loop, as seen from Q, lies within NearDist of the input edge s0-s1.</summary>
+    /// <remarks>The part of the loop beyond u-v is its corners there and a chord that u-v spans when neither end is
+    /// inside the loop, so it's all near s0-s1 when they are.</remarks>
+    public bool CutIsNear(Point64 u, Point64 v, Point64 s0, Point64 s1)
+    {
+        if (IsStrictlyInside(u) || IsStrictlyInside(v) || !IsNear(u, s0, s1) || !IsNear(v, s0, s1)) return false;
+
+        int qSide = Geometry.CrossProductSign(Doubled(u), Doubled(v), Q);
+
+        foreach (Point64 c in _corners)
+            if (Geometry.CrossProductSign(u, v, c) * qSide <= 0 && !IsNear(c, s0, s1)) return false;
+
+        return true;
+    }
+
+    /// <summary>Whether a point lies inside the loop and at least NearDist from its sides.</summary>
+    public bool IsDeep(Point64 pt)
+    {
+        if (pt.X <= _left || pt.X >= _right || pt.Y <= _top || pt.Y >= _bottom || !IsStrictlyInside(pt)) return false;
+
+        for (int i = 0; i < 3; i++)
+        {
+            double dist = Geometry.PerpendicDistFromLineSqrd(pt, _corners[i], _corners[(i + 1) % 3]);
+
+            if (!(dist >= NearDist * NearDist)) return false;
+        }
+
+        return true;
+    }
+
+    private bool IsClose(int i, int j) =>
+        Math.Abs(_corners[i].X - _corners[j].X) < 2 && Math.Abs(_corners[i].Y - _corners[j].Y) < 2;
+
+    private bool IsStrictlyInside(Point64 pt) =>
+        Geometry.CrossProductSign(_corners[0], _corners[1], pt) == _orient &&
+        Geometry.CrossProductSign(_corners[1], _corners[2], pt) == _orient &&
+        Geometry.CrossProductSign(_corners[2], _corners[0], pt) == _orient;
+
+    private bool IsNear(Point64 pt, Point64 s0, Point64 s1)
+    {
+        Point64 ip = _corners[0];
+        double px = pt.X - ip.X, py = pt.Y - ip.Y;
+        double x = s0.X - ip.X, y = s0.Y - ip.Y;
+
+        if (s0 != s1)
+        {
+            double dx = s1.X - ip.X - x, dy = s1.Y - ip.Y - y;
+            double t = ((px - x) * dx + (py - y) * dy) / (dx * dx + dy * dy);
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            x += t * dx;
+            y += t * dy;
+        }
+
+        return Geometry.Sqr(px - x) + Geometry.Sqr(py - y) < NearDist * NearDist;
+    }
+
+    private static Point64 Doubled(Point64 pt) => new(2 * pt.X, 2 * pt.Y);
+
+    private static long HalfUnits(long sum) => (long)Math.Round(2.0 * sum / 3, MidpointRounding.AwayFromZero);
+
+    private static bool IsInRange(Point64 pt) =>
+        pt.X is >= -Geometry.MaxCoord and <= Geometry.MaxCoord && pt.Y is >= -Geometry.MaxCoord and <= Geometry.MaxCoord;
+}
