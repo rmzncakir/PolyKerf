@@ -19,7 +19,7 @@ namespace PolyKerf;
 /// decimals, throws an <see cref="ArgumentOutOfRangeException"/>. An operation that fails inside the engine throws a
 /// <see cref="ClippingException"/> rather than returning an empty result.</para>
 /// </remarks>
-public static class Clipper
+public static partial class Clipper
 {
     /// <summary>Returns the regions covered by both the subjects and the clips.</summary>
     /// <param name="subject">The polygons to operate on.</param>
@@ -183,10 +183,6 @@ public static class Clipper
         offset.AddPaths(scale.ToPaths64(paths, nameof(paths)), joinType, endType);
         var solution = new Paths64();
         offset.Execute(scale.Scale(delta), solution);
-        var result = new PathsD(solution.Count);
-
-        foreach (Path64 path in solution) result.Add(scale.ToPathD(path));
-
-        return result;
+        return scale.ToPathsD(solution);
     }
 }

@@ -40,7 +40,7 @@ internal static class RandomRun
                     worker.Number = number;
                     Volatile.Write(ref worker.Started, Stopwatch.GetTimestamp());
 
-                    if (Try(findDifference, create(number)) is { } difference) failures.Enqueue((number, difference));
+                    if (Try(() => findDifference(create(number))) is { } difference) failures.Enqueue((number, difference));
 
                     Interlocked.Increment(ref compared);
                 }
@@ -66,7 +66,7 @@ internal static class RandomRun
         if (failures.TryDequeue(out (long Number, string Difference) failure))
         {
             Assert.Fail($"Input {failure.Number} differs: {failure.Difference}\n" +
-                $"Smallest form: {Shrink(create(failure.Number), findDifference, smaller)}\n" +
+                $"Smallest form: {Try(() => Shrink(create(failure.Number), findDifference, smaller)?.ToString())}\n" +
                 $"Other inputs: {string.Join(' ', failures.Select(f => f.Number))}");
         }
 
@@ -81,7 +81,7 @@ internal static class RandomRun
 
             foreach (T candidate in smaller(input))
             {
-                if (Try(findDifference, candidate) is null) continue;
+                if (Try(() => findDifference(candidate)) is null) continue;
 
                 input = candidate;
                 found = true;
@@ -92,11 +92,12 @@ internal static class RandomRun
         }
     }
 
-    private static string? Try<T>(Func<T, string?> findDifference, T input)
+    // an exception that left a worker's thread would end the whole test run
+    private static string? Try(Func<string?> action)
     {
         try
         {
-            return findDifference(input);
+            return action();
         }
 #pragma warning disable CA1031 // whatever was thrown is reported with its input
         catch (Exception e)

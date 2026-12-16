@@ -64,6 +64,15 @@ internal readonly struct DecimalScale
         return result;
     }
 
+    public PathsD ToPathsD(Paths64 paths)
+    {
+        var result = new PathsD(paths.Count);
+
+        foreach (Path64 path in paths) result.Add(ToPathD(path));
+
+        return result;
+    }
+
     public PathD ToPathD(Path64 path)
     {
         var result = new PathD(path.Count);

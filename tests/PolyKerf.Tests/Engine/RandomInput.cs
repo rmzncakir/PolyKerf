@@ -96,6 +96,53 @@ internal sealed class RandomInput
             ReverseSolution: random.Next(8) == 0);
     }
 
+    /// <summary>Two paths of every kind, and now and then with fewer than three points.</summary>
+    public static MinkowskiInput CreateMinkowski(long number)
+    {
+        ClipInput shapes = Create(number);
+        var random = new RandomInput(~number);
+        List<(long X, long Y)[]> paths = [.. shapes.Subjects, .. shapes.Clips, .. shapes.OpenSubjects];
+
+        // whatever is added up has to stay in range, and every edge meets every other
+        (long X, long Y)[] Pick()
+        {
+            if (paths.Count == 0) return [];
+
+            (long X, long Y)[] path = paths[random.Next(paths.Count)];
+            int length = random.Next(16) == 0 ? random.Next(3) : random.Next(8) == 0 ? 60 : 12;
+            path = path.Take(length).Select(pt => (pt.X / 2, pt.Y / 2)).ToArray();
+
+            if (path.Length > 2 && random.Next(4) == 0) path = ConvexHull(path);
+            if (random.Next(2) == 0) Array.Reverse(path);
+
+            return path;
+        }
+
+        return new MinkowskiInput(Pick(), Pick(), IsSum: random.Next(2) == 0, IsClosed: random.Next(3) != 0);
+    }
+
+    // wound counter-clockwise, without the points that lie on its edges
+    private static (long X, long Y)[] ConvexHull((long X, long Y)[] path)
+    {
+        Point64[] sorted = path.Select(pt => new Point64(pt.X, pt.Y)).Distinct().OrderBy(pt => (pt.X, pt.Y)).ToArray();
+
+        List<Point64> Half(IEnumerable<Point64> points)
+        {
+            var half = new List<Point64>();
+
+            foreach (Point64 pt in points)
+            {
+                while (half.Count > 1 && Geometry.CrossProductSign(half[^2], half[^1], pt) <= 0) half.RemoveAt(half.Count - 1);
+
+                half.Add(pt);
+            }
+
+            return half;
+        }
+
+        return Half(sorted).SkipLast(1).Concat(Half(sorted.Reverse()).SkipLast(1)).Select(pt => (pt.X, pt.Y)).ToArray();
+    }
+
     // from too small to count, to more than the shapes can take, and now and then out of range
     private double Delta(IReadOnlyList<(long X, long Y)[]> paths)
     {

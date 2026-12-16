@@ -9,6 +9,36 @@ namespace PolyKerf.Tests.Engine;
 /// <summary>Inputs from bug reports against Clipper2 that earlier versions got wrong.</summary>
 public class ReportedBugTests
 {
+    /// <summary>If a ring got into its own list of splits, here the second hole would come after the third.</summary>
+    [Fact] // the engine's check for AngusJohnson/Clipper2#987
+    public void Tree_keeps_its_order_when_joined_rings_have_splits()
+    {
+        var input = new ClipInput(ClipType.Xor, FillRule.NonZero,
+            [
+                [(1, 5), (5, 5), (5, 2), (0, 2)],
+                [(0, 2), (0, 3), (4, 3), (4, 2), (5, 2), (5, 4), (1, 4), (1, 2), (2, 2), (2, 4), (3, 2)],
+                [(3, 5), (0, 2), (4, 2), (4, 4), (4, 0), (0, 3), (1, 3), (1, 1)],
+                [
+                    (13, 9), (2, 8), (2, 3), (12, 3), (11, 12), (11, 4), (5, 5), (5, 3), (0, 3), (0, 13), (14, 13), (13, 1),
+                    (3, 1),
+                ],
+                [(7, 11), (7, 3), (0, 3)],
+            ],
+            [], [], PreserveCollinear: true);
+
+        // the outer with its point and child counts, then its holes, the last one with an island
+        long[] expected =
+        [
+            76, 1, 14, 3, 4, 0, 4, 1, 13, 1, 14, 13, 0, 13, 0, 3, 0, 2, 1, 2, 1, 3, 2, 3, 2, 4, 3, 4, 2, 3, 1, 2,
+            3, 0, 2, 8, 5, 8, 2, 5, 3, 0, 11, 7, 7, 5, 11, 4, 13, 0, 4, 3, 5, 3, 5, 5, 7, 5, 7, 8, 11, 9, 13, 9, 11, 8,
+            12, 3, 7, 3, 7, 4, 5, 3, 4, 2,
+        ];
+
+        Assert.Equal(expected, EngineComparison.RunTree(input).Closed);
+
+        if (CppClipper.IsAvailable) Assert.Equal(expected, CppClipper.RunTree(input).Closed);
+    }
+
     [Fact] // AngusJohnson/Clipper2#1067
     public void Union_of_large_triangles_keeps_its_area()
     {

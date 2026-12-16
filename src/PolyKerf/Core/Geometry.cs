@@ -82,6 +82,18 @@ internal static class Geometry
         return Sqr(a * d - c * b) / (c * c + d * d);
     }
 
+    public static double PerpendicDistFromLineSqrd(PointD pt, PointD line1, PointD line2)
+    {
+        double a = pt.x - line1.x;
+        double b = pt.y - line1.y;
+        double c = line2.x - line1.x;
+        double d = line2.y - line1.y;
+
+        if (c == 0 && d == 0) return 0;
+
+        return Sqr(a * d - c * b) / (c * c + d * d);
+    }
+
     // summed two edges at a time in this order so the rounding matches the original
     public static double Area(Path64 path)
     {
@@ -94,7 +106,25 @@ internal static class Geometry
 
         foreach (Point64 pt in pts)
         {
-            a += (double)(prev.Y + pt.Y) * (prev.X - pt.X);
+            a += (double)checked(prev.Y + pt.Y) * checked(prev.X - pt.X);
+            prev = pt;
+        }
+
+        return a * 0.5;
+    }
+
+    public static double Area(PathD path)
+    {
+        ReadOnlySpan<PointD> pts = CollectionsMarshal.AsSpan(path);
+
+        if (pts.Length < 3) return 0;
+
+        double a = 0;
+        PointD prev = pts[^1];
+
+        foreach (PointD pt in pts)
+        {
+            a += (prev.y + pt.y) * (prev.x - pt.x);
             prev = pt;
         }
 
@@ -113,16 +143,31 @@ internal static class Geometry
     public static Rect64 GetBounds(Path64 path)
     {
         Rect64 result = Rect64.Invalid;
+        AddToBounds(ref result, path);
+        return result;
+    }
 
+    public static void AddToBounds(ref Rect64 bounds, Path64 path)
+    {
         foreach (Point64 p in path)
         {
-            if (p.X < result.left) result.left = p.X;
-            if (p.X > result.right) result.right = p.X;
-            if (p.Y < result.top) result.top = p.Y;
-            if (p.Y > result.bottom) result.bottom = p.Y;
+            if (p.X < bounds.left) bounds.left = p.X;
+            if (p.X > bounds.right) bounds.right = p.X;
+            if (p.Y < bounds.top) bounds.top = p.Y;
+            if (p.Y > bounds.bottom) bounds.bottom = p.Y;
         }
+    }
 
-        return result;
+    // Min and Max pass on a NaN, where comparing would skip it
+    public static void AddToBounds(ref RectD bounds, PathD path)
+    {
+        foreach (PointD p in path)
+        {
+            bounds.left = Math.Min(bounds.left, p.x);
+            bounds.right = Math.Max(bounds.right, p.x);
+            bounds.top = Math.Min(bounds.top, p.y);
+            bounds.bottom = Math.Max(bounds.bottom, p.y);
+        }
     }
 
     public static void StripDuplicates(Path64 path, bool isClosedPath)

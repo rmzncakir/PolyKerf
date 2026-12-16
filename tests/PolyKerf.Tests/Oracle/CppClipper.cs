@@ -46,6 +46,104 @@ internal static unsafe partial class CppClipper
         }
     }
 
+    public static long[] Run(MinkowskiInput input)
+    {
+        long* solution = null;
+
+        try
+        {
+            // a single path starts with its point count
+            fixed (long* pattern = &Pack([input.Pattern])[2], path = &Pack([input.Path])[2])
+            {
+                long* p = pattern, q = path;
+                byte isClosed = input.IsClosed ? (byte)1 : (byte)0;
+                solution = input.IsSum ? MinkowskiSum64(ref p, ref q, isClosed) : MinkowskiDiff64(ref p, ref q, isClosed);
+            }
+
+            return Copy(solution);
+        }
+        finally
+        {
+            DisposeArray64(ref solution);
+        }
+    }
+
+    public static (double Area, Rect64 Bounds) Measure(IReadOnlyCollection<(long X, long Y)[]> paths)
+    {
+        double area;
+        long* bounds = stackalloc long[4];
+
+        fixed (long* p = Pack(paths)) Measure64(p, &area, bounds);
+
+        return (area, new Rect64(bounds[0], bounds[1], bounds[2], bounds[3]));
+    }
+
+    public static (double Area, RectD Bounds) Measure(PathsD paths)
+    {
+        double area;
+        double* bounds = stackalloc double[4];
+
+        fixed (double* p = Pack(paths)) MeasureD(p, &area, bounds);
+
+        return (area, new RectD(bounds[0], bounds[1], bounds[2], bounds[3]));
+    }
+
+    public static long[] Simplify(IReadOnlyCollection<(long X, long Y)[]> paths, double epsilon)
+    {
+        long* solution = null;
+
+        fixed (long* p = Pack(paths)) Simplify64(p, epsilon, ref solution);
+
+        return Take(solution);
+    }
+
+    public static double[] Simplify(PathsD paths, double epsilon)
+    {
+        double* solution = null;
+
+        fixed (double* p = Pack(paths)) SimplifyD(p, epsilon, ref solution);
+
+        return Take(solution);
+    }
+
+    public static long[] Translate(IReadOnlyCollection<(long X, long Y)[]> paths, long dx, long dy)
+    {
+        long* solution = null;
+
+        fixed (long* p = Pack(paths)) Translate64(p, dx, dy, ref solution);
+
+        return Take(solution);
+    }
+
+    public static double[] Translate(PathsD paths, double dx, double dy)
+    {
+        double* solution = null;
+
+        fixed (double* p = Pack(paths)) TranslateD(p, dx, dy, ref solution);
+
+        return Take(solution);
+    }
+
+    public static double[] Pack(PathsD paths)
+    {
+        var data = new List<double> { 0, paths.Count };
+
+        foreach (PathD path in paths)
+        {
+            data.Add(path.Count);
+            data.Add(0);
+
+            foreach (PointD pt in path)
+            {
+                data.Add(pt.x);
+                data.Add(pt.y);
+            }
+        }
+
+        data[0] = data.Count;
+        return [.. data];
+    }
+
     public static long[] Pack(IReadOnlyCollection<(long X, long Y)[]> paths)
     {
         var data = new List<long> { 0, paths.Count };
@@ -97,6 +195,20 @@ internal static unsafe partial class CppClipper
         }
     }
 
+    private static long[] Take(long* solution)
+    {
+        long[] result = Copy(solution);
+        DisposeArray64(ref solution);
+        return result;
+    }
+
+    private static double[] Take(double* solution)
+    {
+        double[] result = solution is null ? [2, 0] : new Span<double>(solution, (int)solution[0]).ToArray();
+        DisposeArrayD(ref solution);
+        return result;
+    }
+
     // an empty tree comes back as null
     private static long[] Copy(long* data) => data is null ? [2, 0] : new Span<long>(data, (int)data[0]).ToArray();
 
@@ -113,5 +225,32 @@ internal static unsafe partial class CppClipper
         double arcTolerance, byte preserveCollinear, byte reverseSolution, ref long* solution);
 
     [LibraryImport(Library)]
+    private static partial long* MinkowskiSum64(ref long* pattern, ref long* path, byte isClosed);
+
+    [LibraryImport(Library)]
+    private static partial long* MinkowskiDiff64(ref long* pattern, ref long* path, byte isClosed);
+
+    [LibraryImport(Library)]
+    private static partial void Measure64(long* paths, double* area, long* bounds);
+
+    [LibraryImport(Library)]
+    private static partial void MeasureD(double* paths, double* area, double* bounds);
+
+    [LibraryImport(Library)]
+    private static partial void Simplify64(long* paths, double epsilon, ref long* solution);
+
+    [LibraryImport(Library)]
+    private static partial void SimplifyD(double* paths, double epsilon, ref double* solution);
+
+    [LibraryImport(Library)]
+    private static partial void Translate64(long* paths, long dx, long dy, ref long* solution);
+
+    [LibraryImport(Library)]
+    private static partial void TranslateD(double* paths, double dx, double dy, ref double* solution);
+
+    [LibraryImport(Library)]
     private static partial void DisposeArray64(ref long* array);
+
+    [LibraryImport(Library)]
+    private static partial void DisposeArrayD(ref double* array);
 }

@@ -30,7 +30,8 @@ public struct RectD(double left, double top, double right, double bottom) : IEqu
     /// <summary>The largest y.</summary>
     public double bottom = bottom;
 
-    internal static RectD Invalid => new(double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
+    internal static RectD Invalid => new(double.PositiveInfinity, double.PositiveInfinity,
+        double.NegativeInfinity, double.NegativeInfinity);
 
     /// <summary>The horizontal extent.</summary>
     public readonly double Width => right - left;
