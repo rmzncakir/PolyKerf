@@ -19,6 +19,8 @@ trim_trailing_whitespace = unset
 csharp_style_namespace_declarations = file_scoped:warning
 csharp_using_directive_placement = outside_namespace:warning
 dotnet_sort_system_directives_first = true
+# The coordinate structs keep Clipper2's public fields
+dotnet_code_quality.CA1051.exclude_structs = true
 
 [tests/**.cs]
 # Test names use underscores
