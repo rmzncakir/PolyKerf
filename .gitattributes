@@ -1,0 +1,3 @@
+* text=auto
+# Test data stays byte-identical to the upstream files
+/tests/data/*.txt -text

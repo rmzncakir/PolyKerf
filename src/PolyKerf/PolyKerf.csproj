@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>$(ProductName)</AssemblyName>
+    <RootNamespace>$(ProductName)</RootNamespace>
+    <PackageId>$(ProductName)</PackageId>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="$(ProductName).Tests" />
+  </ItemGroup>
+</Project>

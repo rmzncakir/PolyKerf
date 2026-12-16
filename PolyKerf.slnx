@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PolyKerf/PolyKerf.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PolyKerf.Tests/PolyKerf.Tests.csproj" />
+  </Folder>
+</Solution>

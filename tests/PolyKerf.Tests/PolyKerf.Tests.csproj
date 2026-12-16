@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>$(ProductName).Tests</AssemblyName>
+    <RootNamespace>$(ProductName).Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PolyKerf\PolyKerf.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\data\*.txt" LinkBase="data" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Built separately from the C++ sources, see tests/oracle/README.md. Absent on most machines. -->
+    <None Include="..\..\artifacts\oracle\bin\clipper2_oracle.*" LinkBase="." CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
