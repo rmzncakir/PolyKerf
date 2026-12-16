@@ -24,7 +24,8 @@ internal sealed class RandomInput
         var random = new RandomInput(number);
         ClipInput input = random.Next(20) switch
         {
-            < 10 => random.SmallPaths(0, 50),
+            < 8 => random.SmallPaths(0, 50),
+            < 10 => Scale(random.SmallPaths(0, 50), 10_000),
             10 => random.SmallPaths(0, 8),
             11 => random.SmallPaths(0, 1000),
             12 => random.HugePaths(),
@@ -41,6 +42,28 @@ internal sealed class RandomInput
             FillRule = (FillRule)(number / 4 % 4),
             PreserveCollinear = random.Next(4) != 0,
             ReverseSolution = random.Next(8) == 0,
+        };
+    }
+
+    /// <summary>Closed paths on a 0 to 50 grid.</summary>
+    public static ClipInput CreateOnGrid(long number) => new RandomInput(number).SmallPaths(0, 50) with
+    {
+        Operation = (ClipType)(1 + number % 4),
+        FillRule = (FillRule)(number / 4 % 4),
+        OpenSubjects = [],
+    };
+
+    /// <summary>Scaled by 10,000, the grid is what four decimals make of it.</summary>
+    public static ClipInput Scale(ClipInput input, long scale)
+    {
+        List<(long X, long Y)[]> Scaled(IReadOnlyList<(long X, long Y)[]> paths) =>
+            paths.Select(path => path.Select(pt => (pt.X * scale, pt.Y * scale)).ToArray()).ToList();
+
+        return input with
+        {
+            Subjects = Scaled(input.Subjects),
+            OpenSubjects = Scaled(input.OpenSubjects),
+            Clips = Scaled(input.Clips),
         };
     }
 
