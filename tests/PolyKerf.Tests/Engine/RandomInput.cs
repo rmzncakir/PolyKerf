@@ -22,7 +22,7 @@ internal sealed class RandomInput
     public static ClipInput Create(long number)
     {
         var random = new RandomInput(number);
-        ClipInput input = random.Next(20) switch
+        ClipInput input = random.Next(22) switch
         {
             < 8 => random.SmallPaths(0, 50),
             < 10 => Scale(random.SmallPaths(0, 50), 10_000),
@@ -33,6 +33,7 @@ internal sealed class RandomInput
             14 => random.Rectangles(),
             15 => random.NearlyParallelEdges(),
             16 => random.ShapesInShapes(),
+            17 or 18 => random.EdgesBetweenClusters(),
             _ => random.CloseToUpstreamCase(),
         };
 
@@ -87,7 +88,7 @@ internal sealed class RandomInput
                 0 or 1 => 0.0,
                 2 => size < 1_000_000 ? 0.25 : size / 100,
                 // around a single point this makes the original build pi * sqrt(size) edges, so millions for a large one
-                3 => size < 100_000_000 ? size * 2 : 0.0,
+                3 => size < 100_000_000 ? size * (1 + random.Next(4)) : 0.0,
                 4 => -1.0,
                 _ => size / Math.Pow(10, 1 + random.Next(4)),
             },
@@ -219,6 +220,45 @@ internal sealed class RandomInput
         }
 
         return Input(Make(1 + Next(4)), [], Make(Next(4)));
+    }
+
+    // Edges that nearly meet at both ends. They are either about as flat as the engine's limit for a flat edge, or so
+    // long that rounding in double can take a crossing past the ends of both.
+    private ClipInput EdgesBetweenClusters()
+    {
+        bool isHuge = Next(2) == 0;
+        long height = isHuge ? (1L << 53) + Between(0, 5L << 52) : 2 + Next(40);
+        long spreadX = isHuge ? 1L << Next(12) : 200, spreadY = 1 + Next(isHuge ? 6 : 2);
+        var clusters = new (long X, long Y)[3];
+
+        for (int i = 0; i < clusters.Length; i++)
+        {
+            clusters[i] = isHuge
+                ? (Between(5000 - Geometry.MaxCoord, Geometry.MaxCoord - 5000), (i - 1) * height)
+                : (Between(0, height * (60 + Next(120))), Between(0, height));
+        }
+
+        List<(long X, long Y)[]> Make(int count)
+        {
+            var paths = new List<(long X, long Y)[]>(count);
+
+            for (int i = 0; i < count; i++)
+            {
+                var path = new (long X, long Y)[3 + Next(5)];
+
+                for (int j = 0; j < path.Length; j++)
+                {
+                    (long x, long y) = clusters[Next(clusters.Length)];
+                    path[j] = (x + Between(-spreadX, spreadX), y + Between(-spreadY, spreadY));
+                }
+
+                paths.Add(path);
+            }
+
+            return paths;
+        }
+
+        return Input(Make(1 + Next(6)), [], Make(Next(5)));
     }
 
     // a mesh of shared borders, holes that touch and islands inside them

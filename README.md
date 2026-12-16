@@ -10,10 +10,10 @@ PolyKerf is a C# port of [Clipper2](https://github.com/PolyClipping/Clipper2), w
 
 `dotnet test` runs everything. The test inputs in `tests/data` come from Clipper2. Two more checks use random input:
 
-- The engine's results must match those of the original C++ version point for point. This needs the [C++ reference build](tests/oracle/README.md) and is skipped without it.
+- The results of clipping and offsetting must match those of the original C++ version point for point. This needs the [C++ reference build](tests/oracle/README.md) and is skipped without it.
 - Areas must match a separate calculation made with [NetTopologySuite](https://github.com/NetTopologySuite/NetTopologySuite) (BSD-3-Clause), which only the tests depend on.
 
-`POLYKERF_RANDOM_SETS` and `POLYKERF_AREA_SETS` set how many inputs each of them compares.
+`POLYKERF_RANDOM_SETS` (clipping), `POLYKERF_OFFSET_SETS` (offsetting) and `POLYKERF_AREA_SETS` (areas) set how many random inputs are compared.
 
 ## License
 
