@@ -203,6 +203,27 @@ internal static class Geometry
         return true;
     }
 
+    /// <summary>Finds where two segments' lines cross, without rounding. The point is kept within the first segment, but
+    /// it may lie outside the second. Returns false for parallel segments.</summary>
+    public static bool GetLineIntersectPt(PointD ln1a, PointD ln1b, PointD ln2a, PointD ln2b, out PointD ip)
+    {
+        double dx1 = ln1b.x - ln1a.x;
+        double dy1 = ln1b.y - ln1a.y;
+        double dx2 = ln2b.x - ln2a.x;
+        double dy2 = ln2b.y - ln2a.y;
+        double det = dy1 * dx2 - dy2 * dx1;
+
+        if (det == 0.0)
+        {
+            ip = default;
+            return false;
+        }
+
+        double t = ((ln1a.x - ln2a.x) * dy2 - (ln1a.y - ln2a.y) * dx2) / det;
+        ip = t <= 0.0 ? ln1a : t >= 1.0 ? ln1b : new PointD(ln1a.x + t * dx1, ln1a.y + t * dy1);
+        return true;
+    }
+
     private static void TrySnap(Point64 end, Point64 org, double dx, double dy, double len,
         Point64 crossing, ref Point64 ip, ref long nearestDist)
     {

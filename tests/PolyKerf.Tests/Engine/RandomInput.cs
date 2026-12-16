@@ -53,6 +53,77 @@ internal sealed class RandomInput
         OpenSubjects = [],
     };
 
+    /// <summary>Offsets of every kind, half of them with round joins around polygons.</summary>
+    public static OffsetInput CreateOffset(long number)
+    {
+        ClipInput shapes = Create(number);
+        var random = new RandomInput(~number);
+        IReadOnlyList<(long X, long Y)[]> first = shapes.Subjects, second = shapes.Clips;
+
+        // what a boolean operation returns is the usual input: outers, and holes wound the other way
+        if (random.Next(2) == 0)
+        {
+            first = random.Merged(shapes.Subjects);
+            second = random.Merged(shapes.Clips);
+        }
+
+        double delta = random.Delta(first);
+        var groups = new List<OffsetPaths>();
+
+        foreach (IReadOnlyList<(long X, long Y)[]> paths in new[] { first, second, shapes.OpenSubjects })
+        {
+            if (paths.Count == 0) continue;
+
+            bool isUsual = random.Next(2) == 0;
+            groups.Add(new OffsetPaths(random.Next(12) == 0 ? [.. paths, [paths[0][0]], paths[0][..2]] : paths,
+                isUsual ? JoinType.Round : (JoinType)random.Next(4), isUsual ? EndType.Polygon : (EndType)random.Next(5)));
+        }
+
+        double size = Math.Abs(delta);
+        return new OffsetInput(groups, delta,
+            MiterLimit: random.Next(3) switch { 0 => 2.0, 1 => 0.5 + random.Next(8), _ => 1.0 + random.Next(1000) / 100.0 },
+            ArcTolerance: random.Next(6) switch
+            {
+                0 or 1 => 0.0,
+                2 => size < 1_000_000 ? 0.25 : size / 100,
+                // around a single point this makes the original build pi * sqrt(size) edges, so millions for a large one
+                3 => size < 100_000_000 ? size * 2 : 0.0,
+                4 => -1.0,
+                _ => size / Math.Pow(10, 1 + random.Next(4)),
+            },
+            PreserveCollinear: random.Next(4) == 0,
+            ReverseSolution: random.Next(8) == 0);
+    }
+
+    // from too small to count, to more than the shapes can take, and now and then out of range
+    private double Delta(IReadOnlyList<(long X, long Y)[]> paths)
+    {
+        double size = paths.Count == 0 ? 50 : Math.Max(1,
+            paths.Max(p => p.Max(pt => (double)pt.X)) - paths.Min(p => p.Min(pt => (double)pt.X)));
+        double delta = Next(12) switch
+        {
+            0 => Next(100) / 100.0,
+            1 => 0.5,
+            2 or 3 => 1 + Next(5),
+            4 or 5 => 1 + Next(500) / 100.0,
+            6 => size / 2,
+            7 => size * (1 + Next(100) / 50.0),
+            8 => Next(8) == 0 ? Math.Pow(2, 40 + Next(22)) : size / 10,
+            _ => size * Next(1000) / 4000.0,
+        };
+        return Next(2) == 0 ? delta : -delta;
+    }
+
+    private List<(long X, long Y)[]> Merged(IReadOnlyList<(long X, long Y)[]> paths)
+    {
+        Paths64 merged = Clipper.Union(ClipInput.ToPaths64(paths), FillRule.NonZero);
+        bool reverse = Next(4) == 0;
+
+        if (reverse) foreach (Path64 path in merged) path.Reverse();
+
+        return merged.Select(path => path.Select(pt => (pt.X, pt.Y)).ToArray()).ToList();
+    }
+
     /// <summary>Scaled by 10,000, the grid is what four decimals make of it.</summary>
     public static ClipInput Scale(ClipInput input, long scale)
     {

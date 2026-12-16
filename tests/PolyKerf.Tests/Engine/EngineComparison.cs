@@ -39,41 +39,8 @@ internal static class EngineComparison
         return ([.. data], Pack(open));
     }
 
-    /// <summary>Removes paths and points for as long as the engines still differ.</summary>
-    public static ClipInput Shrink(ClipInput input)
-    {
-        bool changed = true;
-
-        while (changed)
-        {
-            changed = false;
-
-            foreach (ClipInput smaller in Smaller(input))
-            {
-                if (!Differs(smaller)) continue;
-
-                input = smaller;
-                changed = true;
-                break;
-            }
-        }
-
-        return input;
-    }
-
-    private static bool Differs(ClipInput input)
-    {
-        try
-        {
-            return FindDifference(input) is not null;
-        }
-        catch (Exception e) when (e is NullReferenceException or ArgumentException)
-        {
-            return true;
-        }
-    }
-
-    private static IEnumerable<ClipInput> Smaller(ClipInput input)
+    /// <summary>Returns the same input with an option, a path or a point less.</summary>
+    public static IEnumerable<ClipInput> Smaller(ClipInput input)
     {
         if (!input.PreserveCollinear) yield return input with { PreserveCollinear = true };
         if (input.ReverseSolution) yield return input with { ReverseSolution = false };

@@ -137,4 +137,56 @@ public static class Clipper
 
         return solution;
     }
+
+    /// <summary>Grows or shrinks polygons, or widens lines.</summary>
+    /// <param name="paths">The paths to offset. Outer polygons may be wound either way, but all the same way, with their
+    /// holes the other way.</param>
+    /// <param name="delta">The offset distance. Polygons grow when it's positive and shrink when it's negative. Lines get
+    /// twice this width, whatever its sign. A distance under 0.5 only merges the polygons.</param>
+    /// <param name="joinType">The shape of the corners.</param>
+    /// <param name="endType">Whether the paths are closed, and if not, the shape of their ends.</param>
+    /// <param name="miterLimit">See <see cref="ClipperOffset.MiterLimit"/>.</param>
+    /// <param name="arcTolerance">See <see cref="ClipperOffset.ArcTolerance"/>.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A coordinate is too large, a value isn't a number, or the offset
+    /// reaches beyond the largest coordinate.</exception>
+    /// <exception cref="ClippingException">The operation failed.</exception>
+    public static Paths64 InflatePaths(Paths64 paths, double delta, JoinType joinType, EndType endType,
+        double miterLimit = 2.0, double arcTolerance = 0.0)
+    {
+        var offset = new ClipperOffset(miterLimit, arcTolerance);
+        offset.AddPaths(paths, joinType, endType);
+        var solution = new Paths64();
+        offset.Execute(delta, solution);
+        return solution;
+    }
+
+    /// <summary>Grows or shrinks polygons, or widens lines.</summary>
+    /// <param name="paths">The paths to offset. Outer polygons may be wound either way, but all the same way, with their
+    /// holes the other way.</param>
+    /// <param name="delta">The offset distance. Polygons grow when it's positive and shrink when it's negative. Lines get
+    /// twice this width, whatever its sign. A distance under half a unit of the last kept decimal only merges the
+    /// polygons.</param>
+    /// <param name="joinType">The shape of the corners.</param>
+    /// <param name="endType">Whether the paths are closed, and if not, the shape of their ends.</param>
+    /// <param name="miterLimit">See <see cref="ClipperOffset.MiterLimit"/>.</param>
+    /// <param name="precision">The number of decimals to keep, from -8 to 8.</param>
+    /// <param name="arcTolerance">See <see cref="ClipperOffset.ArcTolerance"/>. It has the unit of the
+    /// coordinates.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A coordinate or another value isn't a number or is too large, the
+    /// offset reaches beyond the largest coordinate, or the number of decimals isn't from -8 to 8.</exception>
+    /// <exception cref="ClippingException">The operation failed.</exception>
+    public static PathsD InflatePaths(PathsD paths, double delta, JoinType joinType, EndType endType,
+        double miterLimit = 2.0, int precision = 2, double arcTolerance = 0.0)
+    {
+        var scale = new DecimalScale(precision);
+        var offset = new ClipperOffset(miterLimit, scale.Scale(arcTolerance));
+        offset.AddPaths(scale.ToPaths64(paths, nameof(paths)), joinType, endType);
+        var solution = new Paths64();
+        offset.Execute(scale.Scale(delta), solution);
+        var result = new PathsD(solution.Count);
+
+        foreach (Path64 path in solution) result.Add(scale.ToPathD(path));
+
+        return result;
+    }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using PolyKerf.Tests.Data;
 
@@ -20,6 +21,30 @@ internal static unsafe partial class CppClipper
     public static (long[] Closed, long[] Open) Run(ClipInput input) => Run(input, asTree: false);
 
     public static (long[] Closed, long[] Open) RunTree(ClipInput input) => Run(input, asTree: true);
+
+    /// <summary>Returns null when the offset failed.</summary>
+    public static long[]? Run(OffsetInput input)
+    {
+        long* solution = null;
+
+        try
+        {
+            long[] groups = input.Groups.SelectMany(g => new[] { g.Paths.Count, (long)g.JoinType, (long)g.EndType }).ToArray();
+            int error;
+
+            fixed (long* p = Pack(input.Groups.SelectMany(g => g.Paths).ToList()), g = groups)
+            {
+                error = OffsetGroups64(p, g, input.Groups.Count, input.Delta, input.MiterLimit, input.ArcTolerance,
+                    input.PreserveCollinear ? (byte)1 : (byte)0, input.ReverseSolution ? (byte)1 : (byte)0, ref solution);
+            }
+
+            return error == 0 ? Copy(solution) : null;
+        }
+        finally
+        {
+            DisposeArray64(ref solution);
+        }
+    }
 
     public static long[] Pack(IReadOnlyCollection<(long X, long Y)[]> paths)
     {
@@ -82,6 +107,10 @@ internal static unsafe partial class CppClipper
     [LibraryImport(Library)]
     private static partial int BooleanOp_PolyTree64(byte clipType, byte fillRule, long* subjects, long* openSubjects,
         long* clips, ref long* solution, ref long* openSolution, byte preserveCollinear, byte reverseSolution);
+
+    [LibraryImport(Library)]
+    private static partial int OffsetGroups64(long* paths, long* groups, long groupCount, double delta, double miterLimit,
+        double arcTolerance, byte preserveCollinear, byte reverseSolution, ref long* solution);
 
     [LibraryImport(Library)]
     private static partial void DisposeArray64(ref long* array);

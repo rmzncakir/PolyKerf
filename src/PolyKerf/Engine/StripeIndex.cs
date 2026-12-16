@@ -18,23 +18,22 @@ internal sealed class StripeIndex
 {
     private readonly record struct StripeEdge(Point64 A, Point64 B);
 
-    private readonly List<StripeEdge> _edges = [];
+    private readonly List<StripeEdge> _edges;
     private readonly List<int>[] _stripes = [];
     private readonly long _yMin;
     private readonly long _stripeHeight = 1;
 
-    public StripeIndex(OutPt? op)
+    public StripeIndex(OutPt? op) : this(EdgesOf(op))
     {
-        if (op is null || op.Next == op || op.Prev == op.Next) return;
+    }
 
-        OutPt cur = op;
+    public StripeIndex(Path64 path) : this(EdgesOf(path))
+    {
+    }
 
-        do
-        {
-            if (cur.Pt != cur.Next.Pt) _edges.Add(new StripeEdge(cur.Pt, cur.Next.Pt));
-
-            cur = cur.Next;
-        } while (cur != op);
+    private StripeIndex(List<StripeEdge> edges)
+    {
+        _edges = edges;
 
         if (_edges.Count == 0) return;
 
@@ -80,6 +79,42 @@ internal sealed class StripeIndex
 
             for (int s = YToStripe(Math.Min(e.A.Y, e.B.Y)); s <= sMax; s++) _stripes[s].Add(i);
         }
+    }
+
+    private static List<StripeEdge> EdgesOf(OutPt? op)
+    {
+        var edges = new List<StripeEdge>();
+
+        if (op is null || op.Next == op || op.Prev == op.Next) return edges;
+
+        OutPt cur = op;
+
+        do
+        {
+            if (cur.Pt != cur.Next.Pt) edges.Add(new StripeEdge(cur.Pt, cur.Next.Pt));
+
+            cur = cur.Next;
+        } while (cur != op);
+
+        return edges;
+    }
+
+    private static List<StripeEdge> EdgesOf(Path64 path)
+    {
+        var edges = new List<StripeEdge>();
+
+        if (path.Count < 3) return edges;
+
+        Point64 prev = path[^1];
+
+        foreach (Point64 pt in path)
+        {
+            if (pt != prev) edges.Add(new StripeEdge(prev, pt));
+
+            prev = pt;
+        }
+
+        return edges;
     }
 
     /// <summary>Whether the ring doesn't suit an index. The caller then has to test it edge by edge.</summary>
