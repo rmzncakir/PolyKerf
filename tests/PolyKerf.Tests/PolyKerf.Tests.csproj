@@ -16,6 +16,6 @@
   <ItemGroup>
     <None Include="..\data\*.txt" LinkBase="data" CopyToOutputDirectory="PreserveNewest" />
     <!-- Built separately from the C++ sources, see tests/oracle/README.md. Absent on most machines. -->
-    <None Include="..\..\artifacts\oracle\bin\clipper2_oracle.*" LinkBase="." CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\artifacts\oracle\bin\clipper2_*.*" LinkBase="." CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -13,3 +13,5 @@ cmake --build artifacts/oracle/build --config Release
 On Windows, `tests/oracle/build.ps1` finds Visual Studio's CMake and does this for you. Without the library the comparison tests are reported as skipped.
 
 The port follows Clipper2 commit `7f9b3ac6`, so compare against that commit.
+
+Version 3.0 has no triangulation. To compare that too, check out the last version that had it, commit `4be46556` of the archived AngusJohnson/Clipper2, as `_ref/clipper2-old`, and add `-DCLIPPER2_OLD_DIR=_ref/clipper2-old` to the first cmake command.

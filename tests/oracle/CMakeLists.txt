@@ -25,3 +25,27 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 elseif(MSVC)
   target_compile_options(clipper2_oracle PRIVATE /fp:precise)
 endif()
+
+# The triangulation comes from the last release that had it
+set(CLIPPER2_OLD_DIR "" CACHE PATH "Root of a Clipper2 2.0 checkout, for the triangulation")
+set(CLIPPER2_OLD_LIB "${CLIPPER2_OLD_DIR}/CPP/Clipper2Lib")
+
+if(NOT EXISTS "${CLIPPER2_OLD_LIB}/src/clipper.triangulation.cpp")
+  message(STATUS "CLIPPER2_OLD_DIR isn't set, so the triangulation isn't built")
+  return()
+endif()
+
+add_library(clipper2_triangulation SHARED
+  triangulation.cpp
+  "${CLIPPER2_OLD_LIB}/src/clipper.engine.cpp"
+  "${CLIPPER2_OLD_LIB}/src/clipper.offset.cpp"
+  "${CLIPPER2_OLD_LIB}/src/clipper.rectclip.cpp")
+target_include_directories(clipper2_triangulation PRIVATE "${CLIPPER2_OLD_LIB}/include" "${CLIPPER2_OLD_LIB}/src")
+target_compile_features(clipper2_triangulation PRIVATE cxx_std_17)
+set_target_properties(clipper2_triangulation PROPERTIES PREFIX "")
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(clipper2_triangulation PRIVATE -ffp-contract=off)
+elseif(MSVC)
+  target_compile_options(clipper2_triangulation PRIVATE /fp:precise /EHa)
+endif()

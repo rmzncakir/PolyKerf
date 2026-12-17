@@ -1,5 +1,5 @@
 # Builds the C++ reference library for the comparison tests with Visual Studio's own CMake.
-param([string]$Clipper2Dir = "$PSScriptRoot/../../_ref/clipper2-cpp")
+param([string]$Clipper2Dir = "$PSScriptRoot/../../_ref/clipper2-cpp", [string]$OldDir = "$PSScriptRoot/../../_ref/clipper2-old")
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
@@ -12,9 +12,10 @@ if (-not $cmake) {
 }
 
 $source = (Resolve-Path $Clipper2Dir).Path -replace '\\', '/'
+$old = (Test-Path $OldDir) ? ((Resolve-Path $OldDir).Path -replace '\\', '/') : ''
 $build = "$root/artifacts/oracle/build"
 $bin = "$root/artifacts/oracle/bin" -replace '\\', '/'
-& $cmake -S $PSScriptRoot -B $build -A x64 "-DCLIPPER2_DIR=$source" "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=$bin"
+& $cmake -S $PSScriptRoot -B $build -A x64 "-DCLIPPER2_DIR=$source" "-DCLIPPER2_OLD_DIR=$old" "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=$bin"
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 & $cmake --build $build --config Release
 exit $LASTEXITCODE

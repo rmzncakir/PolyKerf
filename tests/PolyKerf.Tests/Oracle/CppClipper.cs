@@ -210,7 +210,7 @@ internal static unsafe partial class CppClipper
     }
 
     // an empty tree comes back as null
-    private static long[] Copy(long* data) => data is null ? [2, 0] : new Span<long>(data, (int)data[0]).ToArray();
+    public static long[] Copy(long* data) => data is null ? [2, 0] : new Span<long>(data, (int)data[0]).ToArray();
 
     [LibraryImport(Library)]
     private static partial int BooleanOp64(byte clipType, byte fillRule, long* subjects, long* openSubjects,
