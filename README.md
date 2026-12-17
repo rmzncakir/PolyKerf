@@ -2,7 +2,7 @@
 
 Polygon clipping (union, difference, intersection), offsetting and triangulation for .NET.
 
-Not released yet.
+Version 1.0.0-preview.1 is a preview: names and signatures may still change before 1.0.0. Install it with `dotnet add package PolyKerf --prerelease`.
 
 PolyKerf is a C# port of [Clipper2](https://github.com/PolyClipping/Clipper2), whose own C# version is no longer maintained. It is a separate project and is not affiliated with Clipper2 or its authors.
 
@@ -51,7 +51,7 @@ The functions of `Clipper` and `Minkowski` keep nothing between calls and leave 
 
 `dotnet test` runs everything. The test inputs in `tests/data` come from Clipper2. Three more checks use random input:
 
-- The results of clipping, offsetting and the other path functions must match those of the original C++ version point for point. Where a union or another clipping operation gives something else, an exact check with integers must show that PolyKerf's result is the right one. This needs the [C++ reference build](tests/oracle/README.md) and is skipped without it.
+- The results of clipping, offsetting and the other path functions must match those of the original C++ version point for point. Where a union or another clipping operation gives something else, an exact check with integers must show that PolyKerf's result is the right one. This needs the [C++ reference build](https://github.com/rmzncakir/PolyKerf/blob/main/tests/oracle/README.md) and is skipped without it.
 - Triangles must cover their polygons exactly once. This is proved with integers only, without using the triangulation's own check.
 - Areas must match a separate calculation made with [NetTopologySuite](https://github.com/NetTopologySuite/NetTopologySuite) (BSD-3-Clause), which only the tests depend on, as far as rounding can move the edges. That includes an input edge that goes there and back on one line: as in the original, it can come out as a sliver up to about one and a half units wide. In 5,000,000 random inputs with 4 decimals and 5,000,000 on a grid of whole units, no area was off by more.
 
@@ -97,6 +97,6 @@ This covers the same region as one call if each path is a polygon that doesn't c
 
 ## License
 
-[Boost Software License 1.0](LICENSE), the license of Clipper2. The copyright notices of the original source files are kept in the files derived from them.
+[Boost Software License 1.0](https://github.com/rmzncakir/PolyKerf/blob/main/LICENSE), the license of Clipper2. The copyright notices of the original source files are kept in the files derived from them.
 
 The library has no dependencies. The tests use xunit.v3 (Apache-2.0) and NetTopologySuite (BSD-3-Clause), and the benchmarks use BenchmarkDotNet (MIT) and the Clipper2 package 2.0.0 (Boost Software License 1.0).

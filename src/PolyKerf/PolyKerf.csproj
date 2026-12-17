@@ -7,13 +7,14 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <PropertyGroup>
-    <Version>0.1.0-preview.1</Version>
+    <Version>1.0.0-preview.1</Version>
     <Authors>Ramazan ÇAKIR</Authors>
     <Copyright>Copyright (c) Angus Johnson 2010-2026 (Clipper2), Ramazan ÇAKIR 2026 (PolyKerf)</Copyright>
     <Description>Polygon clipping (union, difference, intersection, xor), offsetting, Minkowski sums and triangulation. A C# port of the C++ version of Clipper2.</Description>
     <PackageTags>polygon;clipping;offset;union;intersection;minkowski;triangulation;geometry;clipper</PackageTags>
     <PackageLicenseExpression>BSL-1.0</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/rmzncakir/PolyKerf</PackageProjectUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
