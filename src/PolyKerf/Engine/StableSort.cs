@@ -16,17 +16,32 @@ internal static class StableSort
 {
     private const int RunLength = 16;
 
-    public static void Sort<T, TLess>(List<T> list, TLess order) where TLess : struct, ILess<T> =>
-        Sort(CollectionsMarshal.AsSpan(list), order);
+    public static void Sort<T, TLess>(List<T> list, TLess order) where TLess : struct, ILess<T>
+    {
+        T[] buffer = [];
+        Sort(CollectionsMarshal.AsSpan(list), order, ref buffer);
+    }
+
+    /// <param name="list">The items to sort.</param>
+    /// <param name="order">Says whether one item sorts before another.</param>
+    /// <param name="buffer">Room for the merges. It's made larger when needed, so that repeated sorts can share it.</param>
+    public static void Sort<T, TLess>(List<T> list, TLess order, ref T[] buffer) where TLess : struct, ILess<T> =>
+        Sort(CollectionsMarshal.AsSpan(list), order, ref buffer);
 
     public static void Sort<T, TLess>(Span<T> items, TLess order) where TLess : struct, ILess<T>
+    {
+        T[] buffer = [];
+        Sort(items, order, ref buffer);
+    }
+
+    private static void Sort<T, TLess>(Span<T> items, TLess order, ref T[] buffer) where TLess : struct, ILess<T>
     {
         for (int start = 0; start < items.Length; start += RunLength)
             InsertionSort(items.Slice(start, Math.Min(RunLength, items.Length - start)), order);
 
         if (items.Length <= RunLength) return;
 
-        var buffer = new T[items.Length];
+        if (buffer.Length < items.Length) buffer = new T[Math.Max(items.Length, 2 * buffer.Length)];
 
         for (long width = RunLength; width < items.Length; width *= 2)
         {

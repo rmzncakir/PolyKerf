@@ -26,6 +26,7 @@ public abstract partial class ClipperBase
     private readonly record struct SelWindow(int Lo, int Hi, long MaxX, Active First);
 
     private readonly List<IntersectNode> _intersectNodes = [];
+    private IntersectNode[] _intersectSortBuffer = []; // shared by the sorts of all scanbeams
     private readonly List<SelWindow> _selWindows = [];
     private Active[] _selOrder = [];
 
@@ -234,7 +235,7 @@ public abstract partial class ClipperBase
 
         // First we sort so intersections proceed in a bottom up order. The sort is
         // stable because the order of intersections at the same point changes the output
-        StableSort.Sort(_intersectNodes, new IntersectListSort());
+        StableSort.Sort(_intersectNodes, new IntersectListSort(), ref _intersectSortBuffer);
 
         // Now as we process these intersections, we must sometimes adjust the order
         // to ensure that intersecting edges are always adjacent ...
