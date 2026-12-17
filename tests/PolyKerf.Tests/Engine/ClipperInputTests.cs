@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -236,6 +237,76 @@ public class ClipperInputTests
             int number = i % inputs.Length;
             AssertSame(number, expected[number], Execute(Fresh(inputs[number]), inputs[number]));
         });
+    }
+
+    [Fact]
+    public void Functions_give_what_the_object_gives()
+    {
+        for (int number = 0; number < 400; number++)
+        {
+            ClipInput input = RandomInput.CreateOnGrid(number);
+            Paths64 subject = ClipInput.ToPaths64(input.Subjects), clip = ClipInput.ToPaths64(input.Clips);
+            Paths64 result = input.Operation switch
+            {
+                ClipType.Intersection => Clipper.Intersect(subject, clip, input.FillRule),
+                ClipType.Union => Clipper.Union(subject, clip, input.FillRule),
+                ClipType.Difference => Clipper.Difference(subject, clip, input.FillRule),
+                _ => Clipper.Xor(subject, clip, input.FillRule),
+            };
+
+            AssertSame(number, Execute(Fresh(input), input), result);
+        }
+    }
+
+    [Fact]
+    public void Decimal_tree_holds_what_the_integer_tree_holds()
+    {
+        var scale = new DecimalScale(2);
+        int compared = 0;
+
+        for (int number = 0; number < 1_000; number++)
+        {
+            ClipInput input = RandomInput.Create(number);
+
+            // dividing by 100 and scaling back gives the same integers only while doubles hold them exactly
+            if (new[] { input.Subjects, input.OpenSubjects, input.Clips }.SelectMany(paths => paths).SelectMany(path => path)
+                .Any(pt => Math.Abs(pt.X) > 1L << 40 || Math.Abs(pt.Y) > 1L << 40))
+            {
+                continue;
+            }
+
+            var expected = new PolyTree64();
+            var expectedOpen = new Paths64();
+            Assert.True(Fresh(input).Execute(input.Operation, input.FillRule, expected, expectedOpen));
+
+            var clipper = new ClipperD(2);
+            clipper.AddSubject(Hundredths(input.Subjects));
+            clipper.AddOpenSubject(Hundredths(input.OpenSubjects));
+            clipper.AddClip(Hundredths(input.Clips));
+            var tree = new PolyTreeD();
+            var open = new PathsD();
+            Assert.True(clipper.Execute(input.Operation, input.FillRule, tree, open));
+
+            AssertSame(number, expectedOpen, scale.ToPaths64(open, nameof(open)));
+            AssertSameTree(number, expected, tree, scale);
+            compared++;
+        }
+
+        Assert.True(compared > 500, $"Only {compared} inputs were small enough.");
+    }
+
+    private static PathsD Hundredths(IEnumerable<(long X, long Y)[]> paths) =>
+        [.. paths.Select(path => new PathD(path.Select(pt => new PointD(pt.X / 100.0, pt.Y / 100.0))))];
+
+    private static void AssertSameTree(int number, PolyTree64 expected, PolyTreeD actual, DecimalScale scale)
+    {
+        Assert.True(expected.Count == actual.Count && expected.IsHole == actual.IsHole &&
+            scale.ToPathD(expected.Polygon).SequenceEqual(actual.Polygon), $"Input {number} gave another tree.");
+
+        // the children by index on one side, and as a plain list on the other
+        int i = 0;
+
+        foreach (PolyTreeD child in (IEnumerable)actual) AssertSameTree(number, (PolyTree64)expected[i++], child, scale);
     }
 
     private static Comparer<PointD> Points { get; } =

@@ -14,8 +14,6 @@ namespace PolyKerf;
 // Helpers for the solution's rings.
 public abstract partial class ClipperBase
 {
-    private static bool IsInvalidPath(OutPt? op) => op is null || op.Next == op;
-
     private static int PointCount(OutPt op)
     {
         OutPt op2 = op;
@@ -95,21 +93,6 @@ public abstract partial class ClipperBase
         (double)(pt3.Y + pt1.Y) * (pt3.X - pt1.X) +
         (double)(pt1.Y + pt2.Y) * (pt1.X - pt2.X) +
         (double)(pt2.Y + pt3.Y) * (pt2.X - pt3.X);
-
-    private static void ReverseOutPts(OutPt? op)
-    {
-        if (op is null) return;
-
-        OutPt op1 = op;
-
-        do
-        {
-            OutPt op2 = op1.Next;
-            op1.Next = op1.Prev;
-            op1.Prev = op2;
-            op1 = op2;
-        } while (op1 != op);
-    }
 
     private static void SwapFrontBackSides(OutRec outrec)
     {

@@ -39,8 +39,6 @@ internal static class Geometry
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static long RoundToInt64(double val) => (long)Math.Round(val);
 
-    public static int TriSign(long x) => Math.Sign(x);
-
     /// <summary>Returns 1, 0 or -1 as a * b is greater than, equal to or less than c * d.</summary>
     public static int CompareProducts(long a, long b, long c, long d)
     {
@@ -64,17 +62,12 @@ internal static class Geometry
     public static bool IsCollinear(Point64 pt1, Point64 sharedPt, Point64 pt2) =>
         CrossProductSign(pt1, sharedPt, pt2) == 0;
 
-    public static double CrossProduct(Point64 pt1, Point64 pt2, Point64 pt3) =>
-        (double)(pt2.X - pt1.X) * (pt3.Y - pt2.Y) - (double)(pt2.Y - pt1.Y) * (pt3.X - pt2.X);
-
     public static double DotProduct(Point64 pt1, Point64 pt2, Point64 pt3) =>
         (double)(pt2.X - pt1.X) * (pt3.X - pt2.X) + (double)(pt2.Y - pt1.Y) * (pt3.Y - pt2.Y);
 
     public static double Sqr(double val) => val * val;
 
     public static double DistanceSqr(Point64 pt1, Point64 pt2) => Sqr(pt1.X - pt2.X) + Sqr(pt1.Y - pt2.Y);
-
-    public static Point64 MidPoint(Point64 p1, Point64 p2) => new((p1.X + p2.X) / 2, (p1.Y + p2.Y) / 2);
 
     public static double PerpendicDistFromLineSqrd(Point64 pt, Point64 line1, Point64 line2)
     {

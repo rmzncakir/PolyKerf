@@ -34,6 +34,45 @@ public class InflatePathsTests
     }
 
     [Fact]
+    public void Object_gives_what_the_function_gives()
+    {
+        Paths64 square = [[new(0, 0), new(1000, 0), new(1000, 1000), new(0, 1000)]];
+        var offset = new ClipperOffset();
+        var mitred = new Paths64();
+        var rounded = new Paths64();
+
+        // a limit under the square root of 2 cuts off right angles
+        offset.AddPaths(square, JoinType.Miter, EndType.Polygon);
+        offset.MiterLimit = 1.2;
+        offset.Execute(50, mitred);
+
+        Assert.Equal(1.2, offset.MiterLimit);
+        Assert.Equal(Clipper.InflatePaths(square, 50, JoinType.Miter, EndType.Polygon, 1.2).ToString(), mitred.ToString());
+        Assert.NotEqual(Clipper.InflatePaths(square, 50, JoinType.Miter, EndType.Polygon).ToString(), mitred.ToString());
+
+        offset.Clear();
+        offset.AddPaths(square, JoinType.Round, EndType.Polygon);
+        offset.ArcTolerance = 5;
+        offset.Execute(50, rounded);
+
+        Assert.Equal(5, offset.ArcTolerance);
+        Assert.Equal(Clipper.InflatePaths(square, 50, JoinType.Round, EndType.Polygon, arcTolerance: 5).ToString(),
+            rounded.ToString());
+        Assert.NotEqual(Clipper.InflatePaths(square, 50, JoinType.Round, EndType.Polygon).ToString(), rounded.ToString());
+
+        // a value that isn't a number is refused, and the one before is kept
+        Assert.Throws<ArgumentOutOfRangeException>(() => offset.MiterLimit = double.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => offset.ArcTolerance = double.NaN);
+        Assert.Equal(1.2, offset.MiterLimit);
+        Assert.Equal(5, offset.ArcTolerance);
+
+        offset.Clear();
+        offset.Execute(50, rounded);
+
+        Assert.Empty(rounded);
+    }
+
+    [Fact]
     public void Smaller_arc_tolerance_gives_more_points()
     {
         int[] counts = Enumerable.Range(0, 4).Select(n => Inflate([Square], 10, 1 / Math.Pow(10, n))[0].Count).ToArray();

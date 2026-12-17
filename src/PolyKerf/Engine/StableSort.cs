@@ -22,12 +22,6 @@ internal static class StableSort
         Sort(CollectionsMarshal.AsSpan(list), order, ref buffer);
     }
 
-    /// <param name="list">The items to sort.</param>
-    /// <param name="order">Says whether one item sorts before another.</param>
-    /// <param name="buffer">Room for the merges. It's made larger when needed, so that repeated sorts can share it.</param>
-    public static void Sort<T, TLess>(List<T> list, TLess order, ref T[] buffer) where TLess : struct, ILess<T> =>
-        Sort(CollectionsMarshal.AsSpan(list), order, ref buffer);
-
     public static void Sort<T, TLess>(Span<T> items, TLess order) where TLess : struct, ILess<T>
     {
         T[] buffer = [];

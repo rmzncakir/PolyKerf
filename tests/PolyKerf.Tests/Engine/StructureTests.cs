@@ -82,6 +82,33 @@ public class StructureTests
     }
 
     [Fact]
+    public void Index_declines_rings_it_does_not_help_with()
+    {
+        // brute force calls every point outside a flat ring, even one on it
+        Path64 flat = [new(0, 5), new(10, 5), new(20, 5)];
+
+        Assert.True(new StripeIndex(flat).IsEmpty);
+        Assert.True(new StripeIndex(Ring(flat)).IsEmpty);
+        Assert.Equal(PointInPolygonResult.IsOutside, Geometry.PointInPolygon(new Point64(10, 5), flat));
+
+        // each edge of a comb crosses every stripe
+        var comb = new Path64();
+
+        for (int i = 0; i < 200; i++) comb.Add(new Point64(i * 10, i % 2 == 0 ? 0 : 1000));
+
+        Assert.True(new StripeIndex(comb).IsEmpty);
+        Assert.True(new StripeIndex(Ring(comb)).IsEmpty);
+
+        // fewer than three points
+        Path64 line = [new(0, 0), new(5, 5)];
+
+        Assert.True(new StripeIndex(line).IsEmpty);
+        Assert.True(new StripeIndex(Ring(line)).IsEmpty);
+        Assert.True(new StripeIndex((OutPt?)null).IsEmpty);
+        Assert.Equal(PointInPolygonResult.IsOutside, new StripeIndex(line).PointInPolygon(new Point64(1, 1)));
+    }
+
+    [Fact]
     public void Tree_finds_the_boxes_a_scan_finds()
     {
         for (int round = 0; round < 60; round++)
