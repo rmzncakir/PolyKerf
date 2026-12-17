@@ -38,7 +38,7 @@ Results match those of Clipper2's C++ version 3.0 point for point, as far as the
 - The results of clipping, offsetting and the other path functions must match those of the original C++ version point for point. This needs the [C++ reference build](tests/oracle/README.md) and is skipped without it.
 - Areas must match a separate calculation made with [NetTopologySuite](https://github.com/NetTopologySuite/NetTopologySuite) (BSD-3-Clause), which only the tests depend on.
 
-`POLYKERF_RANDOM_SETS` (clipping), `POLYKERF_OFFSET_SETS` (offsetting), `POLYKERF_MINKOWSKI_SETS` (Minkowski sums and differences) and `POLYKERF_AREA_SETS` (areas) set how many random inputs are compared.
+`POLYKERF_RANDOM_SETS` (clipping), `POLYKERF_OFFSET_SETS` (offsetting), `POLYKERF_MINKOWSKI_SETS` (Minkowski sums and differences), `POLYKERF_AREA_SETS` (areas) and `POLYKERF_PARTS_SETS` (unions of the differences of convex parts) set how many random inputs are compared.
 
 ## License
 

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using NetTopologySuite.Algorithm.Construct;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.Operation.Polygonize;
 using NetTopologySuite.Operation.Union;
@@ -15,8 +17,60 @@ namespace PolyKerf.Tests.Oracle;
 /// rounding.</remarks>
 internal static class FaceArea
 {
+    /// <summary>For comparing many inputs. One of them can take 70 MB for a moment, and without a limit a long run keeps
+    /// adding threads. More than these few don't make it faster.</summary>
+    public static ParallelOptions Workers { get; } = new() { MaxDegreeOfParallelism = Math.Min(4, Environment.ProcessorCount) };
+
     /// <returns>The filled area, and the length of the edges of the filled faces.</returns>
     public static (double Area, double Perimeter) Measure(ClipInput input)
+    {
+        double area = 0, perimeter = 0;
+
+        foreach (NetTopologySuite.Geometries.Geometry face in Faces(input))
+        {
+            if (!IsFilled(input, face.InteriorPoint.Coordinate)) continue;
+
+            area += face.Area;
+            perimeter += face.Length;
+        }
+
+        return (area, perimeter);
+    }
+
+    /// <summary>Compares a result with the input face by face.</summary>
+    /// <param name="input">The operation.</param>
+    /// <param name="solution">Its result, with outers wound counter-clockwise.</param>
+    /// <param name="minRadius">Faces that no circle of this radius fits in aren't judged. The engine's rounding can close
+    /// or move them.</param>
+    /// <returns>The area of the faces that should be filled and aren't, that of those that are filled and shouldn't be, and
+    /// the number of faces compared.</returns>
+    public static (double Missing, double Extra, int Faces) Compare(ClipInput input, IReadOnlyList<(long X, long Y)[]> solution,
+        double minRadius)
+    {
+        double missing = 0, extra = 0;
+        int faces = 0;
+
+        foreach (NetTopologySuite.Geometries.Geometry face in Faces(input))
+        {
+            faces++;
+            Coordinate inside = face.InteriorPoint.Coordinate;
+
+            if (IsFilled(input, inside) == (Winding(solution, inside) != 0)) continue;
+
+            // this may be beside an edge that rounding moved, so the middle of the face decides
+            LineString radius = MaximumInscribedCircle.GetRadiusLine(face, minRadius / 4);
+            inside = radius.Coordinates[0];
+            bool shouldBeFilled = IsFilled(input, inside);
+
+            if (radius.Length < minRadius || shouldBeFilled == (Winding(solution, inside) != 0)) continue;
+            if (shouldBeFilled) missing += face.Area;
+            else extra += face.Area;
+        }
+
+        return (missing, extra, faces);
+    }
+
+    private static ICollection<NetTopologySuite.Geometries.Geometry> Faces(ClipInput input)
     {
         var factory = new GeometryFactory();
         var edges = new List<NetTopologySuite.Geometries.Geometry>();
@@ -31,28 +85,17 @@ internal static class FaceArea
             }
         }
 
-        if (edges.Count == 0) return (0, 0);
+        if (edges.Count == 0) return [];
 
         var polygonizer = new Polygonizer();
         polygonizer.Add(UnaryUnionOp.Union(edges));
-        double area = 0, perimeter = 0;
-
-        foreach (NetTopologySuite.Geometries.Geometry face in polygonizer.GetPolygons())
-        {
-            Coordinate inside = face.InteriorPoint.Coordinate;
-
-            if (!IsFilled(input, Winding(input.Subjects, inside), Winding(input.Clips, inside))) continue;
-
-            area += face.Area;
-            perimeter += face.Length;
-        }
-
-        return (area, perimeter);
+        return polygonizer.GetPolygons();
     }
 
-    private static bool IsFilled(ClipInput input, int subject, int clip)
+    private static bool IsFilled(ClipInput input, Coordinate pt)
     {
-        bool inSubject = IsFilled(input.FillRule, subject), inClip = IsFilled(input.FillRule, clip);
+        bool inSubject = IsFilled(input.FillRule, Winding(input.Subjects, pt));
+        bool inClip = IsFilled(input.FillRule, Winding(input.Clips, pt));
 
         return input.Operation switch
         {

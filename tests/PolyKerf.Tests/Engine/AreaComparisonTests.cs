@@ -33,7 +33,7 @@ public class AreaComparisonTests(ITestOutputHelper output)
         var differing = new ConcurrentBag<(double Ratio, long Number, double Ours, double Expected)>();
         int compared = 0, filled = 0;
 
-        Parallel.For(0, count, number =>
+        Parallel.For(0, count, FaceArea.Workers, number =>
         {
             ClipInput input = RandomInput.Scale(RandomInput.CreateOnGrid(number), scale);
             var solution = new Paths64();

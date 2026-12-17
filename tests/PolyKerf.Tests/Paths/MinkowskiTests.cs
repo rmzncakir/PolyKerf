@@ -154,7 +154,7 @@ public class MinkowskiTests(ITestOutputHelper output)
         Assert.Throws<ArgumentNullException>(() => Minkowski.Diff(good, null!, true));
 
         // both fit, but not their sum
-        Assert.Throws<ArgumentOutOfRangeException>(() => Minkowski.Sum(Small, far, true));
+        Assert.Equal("path", Assert.Throws<ArgumentOutOfRangeException>(() => Minkowski.Sum(Small, far, true)).ParamName);
         Assert.NotEmpty(Minkowski.Diff(Small, far, true));
     }
 
