@@ -142,11 +142,14 @@ internal sealed class TriangleMesh
     {
         while (_suspects.TryPop(out int h))
         {
-            if (_isFixed[h >> 1] || !CanSwap(h) || !IsInCircle(_points[_origin[h]], _points[End(h)], _points[Apex(h)],
-                _points[Apex(h ^ 1)]))
-            {
-                continue;
-            }
+            int t = h ^ 1;
+
+            if (_isFixed[h >> 1] || _isOuter[h] || _isOuter[t]) continue;
+
+            Point64 a = _points[_origin[h]], b = _points[_origin[t]], c = _points[Apex(h)], d = _points[Apex(t)];
+
+            // most edges fail the quick test, and the exact one is only there in case its rounding goes wrong
+            if (!IsInCircle(a, b, c, d) || !IsConvex(a, b, c, d)) continue;
 
             if (--_swapsLeft < 0)
             {
@@ -162,17 +165,10 @@ internal sealed class TriangleMesh
         }
     }
 
-    /// <summary>Whether the triangles on both sides of an edge form a quadrilateral that its other diagonal also
-    /// cuts in two.</summary>
-    private bool CanSwap(int h)
-    {
-        int t = h ^ 1;
-
-        if (_isOuter[h] || _isOuter[t]) return false;
-
-        Point64 a = _points[_origin[h]], b = _points[_origin[t]], c = _points[Apex(h)], d = _points[Apex(t)];
-        return Geometry.CrossProductSign(c, a, d) > 0 && Geometry.CrossProductSign(d, b, c) > 0;
-    }
+    /// <summary>Whether triangles abc and bad form a quadrilateral that its other diagonal, from c to d, also cuts in
+    /// two.</summary>
+    private static bool IsConvex(Point64 a, Point64 b, Point64 c, Point64 d) =>
+        Geometry.CrossProductSign(c, a, d) > 0 && Geometry.CrossProductSign(d, b, c) > 0;
 
     // replaces an edge by the other diagonal of the triangles beside it
     private void Swap(int h)
