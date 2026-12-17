@@ -57,6 +57,12 @@ public class SmallLoopTests
             [[(35, 45), (41, 45), (47, 16)], [(33, 39), (26, 5), (47, 18)]],
             [[(29, 36), (25, 3), (17, 46), (49, 41)], [(33, 6), (10, 6), (33, 37)]],
             [(283638, 307512), (290000, 360000), (330000, 370000)]),
+
+        // a large hole, which a corner of the ring reaches into
+        Make(ClipType.Difference, FillRule.Positive,
+            [[(2, 21), (46, 37), (30, 43)], [(31, 8), (24, 29), (10, 21)], [(44, 26), (30, 36), (23, 15)]],
+            [[(13, 15), (25, 26), (4, 21)]],
+            [(240000, 290000), (281724, 305172), (258333, 235000)]),
     ];
 
     public static TheoryData<int> Numbers => [.. Enumerable.Range(0, Cases.Length)];
@@ -82,7 +88,11 @@ public class SmallLoopTests
 
         // if this fails, the original has been corrected too
         long[] original = CppClipper.Run(input).Closed;
-        Assert.Equal(size, Math.Abs(GetArea(original) - FaceArea.Measure(input).Area), size / 50);
+        (double expected, double perimeter) = FaceArea.Measure(input);
+        Assert.Equal(size, Math.Abs(GetArea(original) - expected), size / 50);
+
+        // the comparison of areas finds it
+        Assert.True(size > AreaComparisonTests.GetLimit(perimeter, ClipInput.ToPaths64(ResultCheck.GetPaths(original))));
         Assert.InRange(ResultCheck.Compare(input, EngineComparison.Run(input).Closed, original), 0.95, 1);
     }
 

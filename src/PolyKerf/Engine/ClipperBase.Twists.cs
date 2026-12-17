@@ -98,7 +98,9 @@ public abstract partial class ClipperBase
                 if (!loop.AddEdgeWinding(u, v, ref wind)) return false;
                 if (!loop.IsEnteredBy(u, v)) continue;
                 if (ring != outrec || !loop.IsLocal(u) || !loop.IsLocal(v)) return false;
-                if (!nearEdges.Exists(s => loop.CutIsNear(u, v, s.A, s.B))) return false;
+
+                // as with input edges: rounding can move a corner of the ring into a loop that is a large region
+                if (!nearEdges.Exists(s => loop.CutIsNear(u, v, s.A, s.B))) isCut = true;
             } while (op != ring.Pts);
 
             if (twistWind == 0) continue;

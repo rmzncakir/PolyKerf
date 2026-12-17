@@ -26,6 +26,33 @@ public class AreaComparisonTests(ITestOutputHelper output)
     [Fact]
     public void Area_matches_an_independent_calculation_on_a_coarse_grid() => Compare(1);
 
+    /// <summary>The clip runs from 14,31 to 7,45 and back to 13,33 on one line. Rounding opens that into a sliver, here and
+    /// in the original.</summary>
+    [Theory]
+    [InlineData(10)]
+    [InlineData(10_000)]
+    [InlineData(1_000_000)]
+    public void Limit_allows_for_a_sliver_that_rounding_opens(long scale)
+    {
+        ClipInput input = RandomInput.Scale(new ClipInput(ClipType.Intersection, FillRule.Negative,
+            [[(16, 43), (7, 5), (2, 39), (10, 49)]], [], [[(7, 45), (13, 33), (32, 0), (14, 31)]]), scale);
+        Paths64 solution = ClipInput.ToPaths64(ResultCheck.GetPaths(EngineComparison.Run(input).Closed));
+        (double expected, double perimeter) = FaceArea.Measure(input);
+
+        Assert.InRange(Math.Abs(Geometry.Area(solution) - expected), (perimeter * MaxShift) + 1, GetLimit(perimeter, solution));
+    }
+
+    [Fact]
+    public void Limit_is_that_of_the_faces_without_a_sliver()
+    {
+        ClipInput input = RandomInput.Scale(new ClipInput(ClipType.Intersection, FillRule.NonZero,
+            [[(0, 0), (30, 0), (30, 30), (0, 30)]], [], [[(10, 10), (40, 5), (20, 40)]]), 10_000);
+        Paths64 solution = ClipInput.ToPaths64(ResultCheck.GetPaths(EngineComparison.Run(input).Closed));
+        double limit = (FaceArea.Measure(input).Perimeter * MaxShift) + 1;
+
+        Assert.Equal(limit, GetLimit(FaceArea.Measure(input).Perimeter, solution), limit / 1_000);
+    }
+
     private void Compare(long scale)
     {
         int count = int.TryParse(Environment.GetEnvironmentVariable(CountVariable), CultureInfo.InvariantCulture,
@@ -44,7 +71,7 @@ public class AreaComparisonTests(ITestOutputHelper output)
 
             double ours = Geometry.Area(solution);
             (double expected, double perimeter) = FaceArea.Measure(input);
-            double ratio = Math.Abs(ours - expected) / (perimeter * MaxShift + 1);
+            double ratio = Math.Abs(ours - expected) / GetLimit(perimeter, solution);
             Interlocked.Increment(ref compared);
 
             if (expected > 0) Interlocked.Increment(ref filled);
@@ -62,5 +89,22 @@ public class AreaComparisonTests(ITestOutputHelper output)
 
         Assert.Empty(differing);
         Assert.Equal(count, compared);
+    }
+
+    /// <summary>How far the area may be off by rounding, given the length of the filled faces' edges.</summary>
+    /// <remarks>Rounding can also open an input edge that goes there and back into a sliver up to twice MaxShift wide.
+    /// No face lies there, but the solution's edges are then longer than the faces' by twice the sliver's length. A
+    /// missing region makes them shorter, and an extra one wider than a sliver adds more area than its edges allow for.</remarks>
+    internal static double GetLimit(double facesPerimeter, Paths64 solution)
+    {
+        double length = 0;
+
+        foreach (Path64 path in solution)
+        {
+            for (int i = 0; i < path.Count; i++)
+                length += Math.Sqrt(Geometry.DistanceSqr(path[i], path[(i + 1) % path.Count]));
+        }
+
+        return (Math.Max(facesPerimeter, length) * MaxShift) + 1;
     }
 }

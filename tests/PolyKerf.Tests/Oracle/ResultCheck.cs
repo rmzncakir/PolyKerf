@@ -8,14 +8,14 @@ using Xunit;
 namespace PolyKerf.Tests.Oracle;
 
 /// <summary>Decides which of two results of a boolean operation is right where they differ.</summary>
-/// <remarks>Takes evenly spread points in the paths that only one of the results has, and works out the winding numbers
-/// around them with integers of any size, so this is exact for every point, even with the largest coordinates.</remarks>
+/// <remarks>Takes evenly spread points in the loops that the edges of only one of the results make, and works out the winding
+/// numbers around them with integers of any size, so this is exact for every point, even with the largest coordinates.</remarks>
 internal static class ResultCheck
 {
     // the points of a triangle are where the lines that divide its sides into this many parts cross
     private const int FirstDivision = 24, LastDivision = 384;
 
-    /// <returns>How much more of the paths that differ is right in the first result than in the second, from -1 to 1. 0 if
+    /// <returns>How much more of these loops is right in the first result than in the second, from -1 to 1. 0 if
     /// the results don't differ.</returns>
     /// <param name="input">The operation.</param>
     /// <param name="first">A result in the form of <see cref="CppClipper.Run(ClipInput)"/>, or of
@@ -24,9 +24,7 @@ internal static class ResultCheck
     public static double Compare(ClipInput input, long[] first, long[] second)
     {
         List<(long X, long Y)[]> paths1 = GetPaths(first), paths2 = GetPaths(second);
-        HashSet<string> names1 = [.. paths1.Select(GetName)], names2 = [.. paths2.Select(GetName)];
-        List<(long X, long Y)[]> differing =
-            [.. paths1.Where(path => !names2.Contains(GetName(path))), .. paths2.Where(path => !names1.Contains(GetName(path)))];
+        List<(long X, long Y)[]> differing = GetLoops(paths1, paths2);
 
         // a close decision needs more points
         for (int division = FirstDivision; ; division *= 2)
@@ -78,7 +76,8 @@ internal static class ResultCheck
         return paths;
     }
 
-    /// <summary>Counts the paths of a tree that should be an outer and are wound like a hole, or the other way round.</summary>
+    /// <summary>Counts the paths of a tree that should be an outer and are wound like a hole, or the other way round. Slivers
+    /// are left out: rounding decides which way they are wound.</summary>
     /// <param name="tree">A result in the form of <see cref="CppClipper.RunTree"/>.</param>
     /// <param name="isReversed">Whether the outers are wound clockwise.</param>
     public static int CountMisplaced(long[] tree, bool isReversed)
@@ -98,13 +97,84 @@ internal static class ResultCheck
             long children = tree[start + 1];
             start += 2 + (2 * path.Length);
 
-            if (Geometry.Area(ClipInput.ToPaths64([path])) > 0 == (isHole != isReversed)) misplaced++;
+            double area = Geometry.Area(ClipInput.ToPaths64([path]));
+
+            if (!IsSliver(path, area) && area > 0 == (isHole != isReversed)) misplaced++;
 
             for (long i = 0; i < children; i++) Check(!isHole);
         }
     }
 
-    private static string GetName((long X, long Y)[] path) => string.Join(' ', path.Order());
+    // less than a unit wide on average, or than the rounding of doubles, which have 53 bits, beyond 2^50
+    private static bool IsSliver((long X, long Y)[] path, double area)
+    {
+        double perimeter = 0, size = 0;
+
+        for (int i = 0; i < path.Length; i++)
+        {
+            (long X, long Y) from = path[i], to = path[(i + 1) % path.Length];
+            perimeter += Math.Sqrt(Geometry.Sqr((double)to.X - from.X) + Geometry.Sqr((double)to.Y - from.Y));
+            size = Math.Max(size, Math.Max(Math.Abs((double)from.X), Math.Abs((double)from.Y)));
+        }
+
+        return Math.Abs(area) <= perimeter / 2 * Math.Max(1, size / (1L << 50));
+    }
+
+    /// <summary>Joins the edges that only the first paths have, and the reversed ones that only the second have, to loops.
+    /// The winding numbers of the results differ only inside them.</summary>
+    private static List<(long X, long Y)[]> GetLoops(List<(long X, long Y)[]> first, List<(long X, long Y)[]> second)
+    {
+        // how many more times the edge goes one way than the other
+        var counts = new Dictionary<((long X, long Y) From, (long X, long Y) To), int>();
+
+        foreach ((List<(long X, long Y)[]> paths, int sign) in new[] { (first, 1), (second, -1) })
+        {
+            foreach ((long X, long Y)[] path in paths)
+            {
+                for (int i = 0; i < path.Length; i++)
+                {
+                    (long X, long Y) from = path[i], to = path[(i + 1) % path.Length];
+                    bool isForward = from.CompareTo(to) < 0;
+                    ((long X, long Y), (long X, long Y)) edge = isForward ? (from, to) : (to, from);
+                    counts[edge] = counts.GetValueOrDefault(edge) + (isForward ? sign : -sign);
+                }
+            }
+        }
+
+        var next = new Dictionary<(long X, long Y), Stack<(long X, long Y)>>();
+
+        foreach ((((long X, long Y) from, (long X, long Y) to), int count) in counts)
+        {
+            (long X, long Y) start = count > 0 ? from : to;
+
+            if (!next.TryGetValue(start, out Stack<(long X, long Y)>? ends)) next[start] = ends = new Stack<(long X, long Y)>();
+
+            for (int i = 0; i < Math.Abs(count); i++) ends.Push(count > 0 ? to : from);
+        }
+
+        var loops = new List<(long X, long Y)[]>();
+
+        // as many edges end at a point as start there, so going on from one always leads back
+        foreach (((long X, long Y) start, Stack<(long X, long Y)> ends) in next)
+        {
+            while (ends.Count > 0)
+            {
+                var loop = new List<(long X, long Y)>();
+                (long X, long Y) pt = start;
+
+                do
+                {
+                    loop.Add(pt);
+                    pt = next[pt].Pop();
+                }
+                while (pt != start);
+
+                loops.Add([.. loop]);
+            }
+        }
+
+        return loops;
+    }
 
     // multiplied by the number of divisions, so they are whole numbers
     private static IEnumerable<(Int128 X, Int128 Y)> GetPoints((long X, long Y) a, (long X, long Y) b, (long X, long Y) c, int division)

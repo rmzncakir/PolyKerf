@@ -277,8 +277,9 @@ public abstract partial class ClipperBase
 
     private void Join(Active left, Active right, Active e, Point64 pt)
     {
-        // when the region between the edges is filled, it ends at pt, and linking their ends without pt would cut it off
-        if (left.OutRec != right.OutRec && IsFront(left)) AddOutPt(e, pt);
+        // The region between the edges ends at pt, and linking their ends without pt would cut it off. If it's a gap, the
+        // original doesn't add pt. That's right only where rounding can have made the gap.
+        if (left.OutRec != right.OutRec && (IsFront(left) || IsWide(GetLastOp(left).Pt, pt, GetLastOp(right).Pt))) AddOutPt(e, pt);
 
         if (left.OutRec == right.OutRec) AddLocalMaxPoly(left, right, pt);
         else if (left.OutRec!.Idx < right.OutRec!.Idx) JoinOutrecPaths(left, right);
@@ -286,6 +287,20 @@ public abstract partial class ClipperBase
 
         left.JoinWith = JoinWith.Right;
         right.JoinWith = JoinWith.Left;
+    }
+
+    /// <summary>Whether a triangle is so high on its longest side that rounding its points can't have made it of nothing.</summary>
+    private static bool IsWide(Point64 pt1, Point64 pt2, Point64 pt3)
+    {
+        double twiceArea = ((double)(pt1.X - pt2.X) * (pt3.Y - pt2.Y)) - ((double)(pt1.Y - pt2.Y) * (pt3.X - pt2.X));
+        double longestSqr = Math.Max(Geometry.DistanceSqr(pt1, pt2),
+            Math.Max(Geometry.DistanceSqr(pt2, pt3), Geometry.DistanceSqr(pt3, pt1)));
+
+        // crossings are calculated with 53 bits, so beyond them a point moves by more than a unit
+        double size = Math.Max(Math.Abs((double)pt2.X), Math.Abs((double)pt2.Y)) + Math.Sqrt(longestSqr);
+        double minHeight = Math.Max(2, size / (1L << 50));
+
+        return Geometry.Sqr(twiceArea) > Geometry.Sqr(minHeight) * longestSqr;
     }
 
     private void CleanCollinear(OutRec? outrec)
