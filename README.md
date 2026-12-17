@@ -41,6 +41,10 @@ Where two edges run on from the same point, the original can fill a narrow gap t
 
 Ported but not public: open paths in clipping and `PolyTree` results. Not ported: Z coordinates, `RectClip`, the delta callback of offsets, and the small helpers besides `Area`, `GetBounds`, `TranslatePath(s)` and `RamerDouglasPeucker`, such as `PointInPolygon`, `SimplifyPaths` and `Ellipse`.
 
+## Threads
+
+The functions of `Clipper` and `Minkowski` keep nothing between calls and leave their input as it is, so several threads can call them at once, on the same paths too. An instance of `Clipper64`, `ClipperD` or `ClipperOffset` is for one thread at a time.
+
 ## Tests
 
 `dotnet test` runs everything. The test inputs in `tests/data` come from Clipper2. Three more checks use random input:
@@ -63,6 +67,31 @@ Ported but not public: open paths in clipping and `PolyTree` results. Not ported
 | Triangulation of the same gear | 185 µs | 104 µs |
 
 The two offsets of 1,891 points don't give the same result, for the reasons under [Other behaviour](#other-behaviour). In the other cases the benchmark checks that both cover the same region.
+
+### Many overlapping polygons
+
+`Union` takes all edges through one sweep, and the edges that end up inside the result are tested against each other too. When many polygons overlap a lot, such as the differences of the convex parts of two shapes taken in pairs, that's most of them. Uniting them in small groups first, then the results in pairs, leaves far fewer edges for each step. For 4,900 convex polygons of 8 points on average, one call took 2.05 s, and 1.67 s with the C++ version. In steps it took 12 ms:
+
+```csharp
+static Paths64 UnionInSteps(Paths64 paths)
+{
+    List<Paths64> parts = paths.Chunk(4).Select(group => Clipper.Union(new Paths64(group), FillRule.NonZero)).ToList();
+
+    while (parts.Count > 1)
+    {
+        var next = new List<Paths64>();
+
+        for (int i = 0; i < parts.Count; i += 2)
+            next.Add(i + 1 < parts.Count ? Clipper.Union(parts[i], parts[i + 1], FillRule.NonZero) : parts[i]);
+
+        parts = next;
+    }
+
+    return parts.Count > 0 ? parts[0] : [];
+}
+```
+
+This covers the same region as one call if each path is a polygon that doesn't cross itself and has a positive `Area`. A path wound the other way can cancel another in one call but not in steps. Each step rounds its result, so the points can differ slightly from those of one call.
 
 ## License
 
