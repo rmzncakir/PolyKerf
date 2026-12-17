@@ -32,6 +32,7 @@ Where two edges run on from the same point, the original can fill a narrow gap t
 - An offset's full circle gets at most 2^20 edges, however small the arc tolerance.
 - `GetBounds` returns an empty rectangle at the origin if there are no points, and passes on a coordinate that isn't a number.
 - An offset makes a circle around a single point if the join type is `Round`, and a square otherwise, as the C++ version does. Clipper2's former C# version went by the end type.
+- The groups of an offset may be wound different ways, and each grows on its own outer side, as in the C++ version. Clipper2's former C# version can lose a group wound the other way: grow the square from 0,0 to 1000,1000 and, as a second group, the clockwise square from 2000,0 to 2100,100 by 10, and it returns only the large square.
 - `RamerDouglasPeucker` leaves out the point before a repeated one, as the original does, so a closed path shouldn't repeat its first point at the end.
 
 Not ported: open paths in clipping, `PolyTree` results, Z coordinates, `RectClip`, and the delta callback of offsets.
