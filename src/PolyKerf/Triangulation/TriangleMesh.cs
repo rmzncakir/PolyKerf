@@ -25,6 +25,7 @@ internal sealed class TriangleMesh
     private readonly int[] _outgoing;
     private readonly Stack<int> _suspects = new();
     private readonly Stack<int> _open = new();
+    private readonly long _maxSwaps;
     private long _swapsLeft;
 
     /// <param name="points">The points, each only once, in order of X and then Y.</param>
@@ -39,10 +40,13 @@ internal sealed class TriangleMesh
         _isOuter = new bool[halfEdges];
         _isFixed = new bool[halfEdges / 2];
         _outgoing = new int[points.Length];
-        _swapsLeft = 10_000 + (100L * points.Length);
+        _maxSwaps = _swapsLeft = 10_000 + (100L * points.Length);
     }
 
     public int HalfEdgeCount { get; private set; }
+
+    /// <summary>The number of swaps made, for the tests.</summary>
+    public long Swaps => _maxSwaps - _swapsLeft;
 
     public int Origin(int h) => _origin[h];
 
@@ -351,11 +355,9 @@ internal sealed class TriangleMesh
 
         Point64 a = _points[_origin[top]], b = _points[End(top)], l = _points[left], r = _points[right];
 
-        // one can be in the other's way, but not both
-        if (Geometry.CrossProductSign(b, l, r) >= 0) return true;
-        if (Geometry.CrossProductSign(a, r, l) <= 0) return false;
-
-        return IsInCircle(a, b, l, r);
+        // The right one can be in the way of the left one. That has to be decided exactly. If it's the other way round, the
+        // right one isn't in the circle.
+        return Geometry.CrossProductSign(b, l, r) >= 0 || IsInCircle(a, b, l, r);
     }
 
     // on which side of a half-edge a point lies: positive to the left

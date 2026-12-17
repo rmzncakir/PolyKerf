@@ -65,6 +65,7 @@ public class TriangulateTests
         { "with points twice", 2, Make([(0, 0), (0, 0), (10, 0), (10, 10), (10, 10), (0, 10), (0, 0)]) },
         { "with a spike", 2, Make([(0, 0), (10, 0), (10, 10), (20, 10), (10, 10), (0, 10)]) },
         { "beside a flat one", 1, Make([(0, 0), (10, 0), (0, 10)], [(20, 0), (25, 5), (30, 10)]) },
+        { "under a line", 2, Make(Square(0, 10), [(-5, 5), (20, 5), (30, 5)]) },
         { "two that share an edge", 4, Make([(0, 0), (10, 0), (10, 10), (0, 10)], [(10, 0), (20, 0), (20, 10), (10, 10)]) },
         { "two that share part of an edge", 5, Make([(0, 0), (10, 0), (10, 10), (0, 10)], [(10, 5), (20, 5), (20, 10), (10, 10)]) },
         { "two that share a corner", 2, Make([(0, 0), (10, 0), (0, 10)], [(10, 0), (20, 0), (10, 10)]) },
@@ -197,16 +198,20 @@ public class TriangulateTests
     [Fact]
     public void Points_can_not_drag_an_edge_away()
     {
-        // each of these points is less than two units from the edge before it would lead through the next one
-        var comb = new Path64 { new(0, 0) };
+        // the tips go up one unit at a time from both ends, so each would be near an edge that already goes to the one before
+        Path64[] spikes = [.. Enumerable.Range(1, 19).Select(i => new Path64
+            { new((i * 1_000) - 400, -5_000), new((i * 1_000) + 400, -5_000), new(i * 1_000, Math.Min(i, 20 - i)) })];
+        Path64 square = Make([(0, 0), (20_000, 0), (20_000, 5_000), (0, 5_000)])[0];
 
-        for (int i = 1; i <= 20; i++) comb.AddRange([new(i * 1_000, i), new((i * 1_000) + 1, -5_000)]);
+        // the order of the input decides when that edge gets its turn
+        for (int i = 0; i < 4 * spikes.Length; i++)
+        {
+            Path64 turned = [.. square.Skip(i % 4), .. square.Take(i % 4)];
+            Paths64 paths = [.. spikes.Take(i / 4), turned, .. spikes.Skip(i / 4)];
 
-        comb.Add(new(0, -5_000));
-        Paths64 paths = [Make([(0, 0), (21_000, 0), (21_000, 5_000), (0, 5_000)])[0], comb];
-
-        Assert.Equal(TriangulateResult.PathsIntersect, Clipper.Triangulate(paths, out Paths64 triangles));
-        Assert.Empty(triangles);
+            Assert.Equal(TriangulateResult.PathsIntersect, Clipper.Triangulate(paths, out Paths64 triangles));
+            Assert.Empty(triangles);
+        }
     }
 
     public static TheoryData<string, Paths64> Refused => new()
@@ -236,7 +241,7 @@ public class TriangulateTests
         { "a point many times", Make([(1, 1), (1, 1), (1, 1), (1, 1)]) },
         { "a line", Make([(0, 0), (10, 10)]) },
         { "a line with points", Make([(0, 0), (10, 10), (5, 5), (20, 20)]) },
-        { "lines that cross", Make([(0, 0), (10, 10), (5, 5)], [(0, 10), (10, 0), (5, 5)]) },
+        { "lines that cross", Make([(0, 0), (10, 10), (4, 4)], [(0, 10), (10, 0), (3, 7)]) },
         { "a polygon and a hole of the same shape", Make(Square(0, 100), Hole(0, 100)) },
     };
 
@@ -269,6 +274,19 @@ public class TriangulateTests
 
         Assert.Equal(copy.SelectMany(path => path), paths.SelectMany(path => path));
         Assert.Equal(first.SelectMany(path => path), second.SelectMany(path => path));
+    }
+
+    [Fact]
+    public void Delaunay_triangles_are_used_wherever_the_edges_allow_it()
+    {
+        for (int i = 0; i < 500; i++)
+        {
+            Paths64 paths = Data.PartShapes.Create(i);
+
+            Clipper.Triangulate(paths, out Paths64 triangles);
+
+            AssertDelaunay(paths, triangles);
+        }
     }
 
     /// <summary>Without corners of neighbours in the triangles' circles there are no needlessly thin ones.</summary>
@@ -314,7 +332,12 @@ public class TriangulateTests
 
         Assert.Equal(TriangulateResult.Success, triangulator.Execute(paths, triangles));
         Assert.Null(TriangleCover.FindError(paths, triangles));
-        Assert.InRange((double)triangulator.Steps / paths.Sum(path => path.Count), 0, 40);
+
+        // for these two the limit on swaps leaves some thin triangles
+        bool isLimited = shape is "flat rings" or "points on the edges of a square";
+        Assert.InRange((double)triangulator.Steps / paths.Sum(path => path.Count), 0, isLimited ? 150 : 60);
+
+        if (!isLimited) AssertDelaunay(paths, triangles);
 
         static Path64 Comb(int teeth)
         {
@@ -332,6 +355,45 @@ public class TriangulateTests
         {
             (double sin, double cos) = Math.SinCos(2 * Math.PI * i / count);
             return new Point64(Math.Round(1e8 * radius * cos), Math.Round(1e8 * radius * sin));
+        }
+    }
+
+    /// <summary>Here the proof that an overlap is thin enough takes a number of steps that grows with the square of the number
+    /// of points. It gives up instead.</summary>
+    [Fact]
+    public void Checking_thin_overlaps_does_not_take_forever()
+    {
+        // a band that's one unit wide, with many points on one side only, twice
+        Path64 band = [new(0, 0), new(1_000_000, 0), .. Enumerable.Range(0, 20_000).Select(i => new Point64(1_000_000 - (50 * i), 1 + (i % 2)))];
+        var triangles = new Paths64();
+        var triangulator = new Triangulator(useDelaunay: false);
+
+        TriangulateResult result = triangulator.Execute([band, [.. band], Make(Square(-10, -5))[0]], triangles);
+
+        Assert.Equal(TriangulateResult.PathsIntersect, result);
+        Assert.Empty(triangles);
+    }
+
+    // no corner of a neighbour may be in a triangle's circle, unless the edge between them belongs to the polygons
+    private static void AssertDelaunay(Paths64 paths, Paths64 triangles)
+    {
+        HashSet<(Point64, Point64)> edges = [.. paths.SelectMany(path =>
+            path.SelectMany((pt, i) => new[] { (pt, path[(i + 1) % path.Count]), (path[(i + 1) % path.Count], pt) }))];
+        var apexes = new Dictionary<(Point64, Point64), Point64>();
+
+        foreach (Path64 t in triangles)
+        {
+            for (int i = 0; i < 3; i++) apexes[(t[i], t[(i + 1) % 3])] = t[(i + 2) % 3];
+        }
+
+        foreach (((Point64 a, Point64 b), Point64 c) in apexes)
+        {
+            if (edges.Contains((a, b)) || !apexes.TryGetValue((b, a), out Point64 d)) continue;
+
+            double ax = a.X - d.X, ay = a.Y - d.Y, bx = b.X - d.X, by = b.Y - d.Y, cx = c.X - d.X, cy = c.Y - d.Y;
+            double a2 = (ax * ax) + (ay * ay), b2 = (bx * bx) + (by * by), c2 = (cx * cx) + (cy * cy);
+            double inside = (a2 * ((bx * cy) - (cx * by))) + (b2 * ((cx * ay) - (ax * cy))) + (c2 * ((ax * by) - (bx * ay)));
+            Assert.True(inside <= 1e-12 * a2 * Math.Max(b2, c2) * 4, $"the edge from {a} to {b} should go from {c} to {d}");
         }
     }
 
