@@ -64,8 +64,11 @@ public class StructureTests
         {
             int size = 3 + _random.Next(120), grid = 4 + _random.Next(60);
             long offset = round % 4 == 0 ? Geometry.MaxCoord - 200 : 0;
+
+            // a ring that spans nearly all coordinates, where the stripes are very tall
+            long step = round % 4 == 1 ? Geometry.MaxCoord / 64 : 1;
             var path = new Path64(Enumerable.Range(0, size)
-                .Select(_ => new Point64(offset + _random.Next(grid), _random.Next(grid) - offset)));
+                .Select(_ => new Point64(offset + step * _random.Next(grid), step * _random.Next(grid) - offset)));
             OutPt ring = Ring(path);
             var index = new StripeIndex(ring);
             var pathIndex = new StripeIndex(path);
@@ -73,7 +76,7 @@ public class StructureTests
             for (long x = -1; x <= grid; x++)
             for (long y = -1; y <= grid; y++)
             {
-                var pt = new Point64(offset + x, y - offset);
+                var pt = new Point64(offset + step * x, step * y - offset);
                 PointInPolygonResult expected = Geometry.PointInPolygon(pt, path);
                 Assert.Equal(expected, index.PointInPolygon(pt));
                 Assert.Equal(expected, pathIndex.PointInPolygon(pt));
