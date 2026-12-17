@@ -23,7 +23,8 @@ public static partial class Clipper
     /// rest.</remarks>
     /// <param name="paths">The polygons. Outers may be wound either way, but all the same way, with their holes the other
     /// way. They may touch, but not cross themselves or each other.</param>
-    /// <param name="solution">Receives the triangles, all wound the same way. It's empty unless the result is
+    /// <param name="solution">Receives the triangles, each with a positive <see cref="Area(Path64)"/>, whichever way the
+    /// polygons are wound. It's empty unless the result is
     /// <see cref="TriangulateResult.Success"/>.</param>
     /// <param name="useDelaunay">Whether to prefer triangles without very sharp corners.</param>
     /// <exception cref="ArgumentOutOfRangeException">A coordinate is too large.</exception>
@@ -46,7 +47,8 @@ public static partial class Clipper
     /// <param name="paths">The polygons. Outers may be wound either way, but all the same way, with their holes the other
     /// way. They may touch, but not cross themselves or each other.</param>
     /// <param name="decimalPlaces">The number of decimals to keep, from -8 to 8.</param>
-    /// <param name="solution">Receives the triangles, all wound the same way. It's empty unless the result is
+    /// <param name="solution">Receives the triangles, each with a positive <see cref="Area(PathD)"/>, whichever way the
+    /// polygons are wound. It's empty unless the result is
     /// <see cref="TriangulateResult.Success"/>.</param>
     /// <param name="useDelaunay">Whether to prefer triangles without very sharp corners.</param>
     /// <exception cref="ArgumentOutOfRangeException">A coordinate isn't a number or is too large, or the number of
