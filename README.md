@@ -20,6 +20,8 @@ Clipper2 3.0 has none. The one in version 2.0 reported success but covered the w
 
 After rounding, the result of `Union` can have edges that cross by up to two units of the last kept decimal, 0.0002 with 4 decimals. `Triangulate` leads one of them through the end of the other and leaves out slivers that rounding turned inside out. Where polygons still overlap or wind the wrong way, it covers that region once, or leaves it out, if every point of it is less than two units from an edge. Anything wider gives `PathsIntersect` and no triangles. Call `Union` on the paths first, or once more if they already come from one. That was needed for 2 of 400,000 random unions, and one more `Union` was enough for both. Beyond about 2^58, after scaling, the result of `Union` itself can cross much deeper, as in the original, and `Triangulate` refuses it.
 
+The two units are measured from the edges as repaired, and a repair can move an edge by up to two units. So a region up to four units from an edge of the input can be covered once or left out. If a repair removes most of the area, what is left decides which way the polygons wind. Each of these happened once in 600,000 random inputs, both beyond 2^60.
+
 ### Thin holes and islands
 
 The original can fill a triangular hole, or drop a triangular island, that touches the edge around it at a corner, if an edge of the input goes through it or rounding has moved another corner of that edge into it. That happened to 172 of 10,000,000 random inputs of crossing polygons with 4 decimals. In a small example the area became 406 instead of 351. PolyKerf keeps such a triangle if more of its area belongs there than not. With more than 50 edges through it, it does what the original does.

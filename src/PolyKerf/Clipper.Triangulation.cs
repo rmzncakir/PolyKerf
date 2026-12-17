@@ -18,8 +18,8 @@ public static partial class Clipper
     /// <summary>Cuts polygons into triangles that use only the polygons' own points.</summary>
     /// <remarks>Edges may cross by up to two units, since the result of a union can have such edges after rounding.
     /// One of them is then led through the end of the other. Where the polygons overlap or wind the wrong way, a region
-    /// whose every point is less than two units from an edge is covered once or left out. If the result is
-    /// <see cref="TriangulateResult.PathsIntersect"/>, a union with <see cref="FillRule.NonZero"/> removes the
+    /// whose every point is less than two units from an edge, as repaired, is covered once or left out. If the result
+    /// is <see cref="TriangulateResult.PathsIntersect"/>, a union with <see cref="FillRule.NonZero"/> removes the
     /// rest.</remarks>
     /// <param name="paths">The polygons. Outers may be wound either way, but all the same way, with their holes the other
     /// way. They may touch, but not cross themselves or each other.</param>

@@ -65,8 +65,11 @@ internal static class TriangleCover
     /// <param name="distance">How far an edge may have moved. Points nearer to one only have to be in one triangle or
     /// none.</param>
     /// <param name="random">Chooses the points.</param>
+    /// <param name="isEitherWay">Whether the polygons may wind the other way than their area says, as long as they do
+    /// so everywhere. A repair can remove most of the area, and then the rest decides.</param>
     /// <returns>What is wrong, or null if nothing is.</returns>
-    public static string? FindErrorBeyond(Paths64 polygons, Paths64 triangles, double distance, Random random)
+    public static string? FindErrorBeyond(Paths64 polygons, Paths64 triangles, double distance, Random random,
+        bool isEitherWay = false)
     {
         HashSet<Point64> points = [.. polygons.SelectMany(path => path)];
 
@@ -75,7 +78,7 @@ internal static class TriangleCover
 
         (Point64 A, Point64 B)[] edges = polygons.SelectMany(path => path.Select((pt, i) => (pt, path[(i + 1) % path.Count])))
             .Where(e => e.pt != e.Item2).ToArray();
-        int inside = TwiceArea(polygons) < 0 ? -1 : 1;
+        int inside = isEitherWay ? 0 : TwiceArea(polygons) < 0 ? -1 : 1;
         IEnumerable<Point64> middles = triangles.Select(t => new Point64((t[0].X / 3) + (t[1].X / 3) + (t[2].X / 3),
             (t[0].Y / 3) + (t[1].Y / 3) + (t[2].Y / 3)));
 
@@ -103,6 +106,8 @@ internal static class TriangleCover
             int winding = edges.Sum(e => (e.A.Y <= pt.Y) == (e.B.Y <= pt.Y) ? 0
                 : e.A.Y <= pt.Y ? (Geometry.CrossProductSign(e.A, e.B, pt) > 0 ? 1 : 0)
                 : Geometry.CrossProductSign(e.A, e.B, pt) < 0 ? -1 : 0);
+
+            if (inside == 0 && Math.Abs(winding) == 1) inside = winding;
 
             if (covered != (winding == 0 ? 0 : 1) || (winding != 0 && winding != inside))
                 return $"{covered} triangles at {pt}, where the polygons wind {winding} times";

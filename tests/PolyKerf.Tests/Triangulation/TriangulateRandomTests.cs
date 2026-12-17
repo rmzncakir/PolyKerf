@@ -102,8 +102,12 @@ public class TriangulateRandomTests(ITestOutputHelper output)
         else if (TriangleCover.FindError(paths, triangles) is null) return null;
         else Interlocked.Increment(ref totals.Thin);
 
-        // not exactly the polygons any more, but nearly
-        return TriangleCover.FindErrorBeyond(paths, triangles, MaxRepair, random);
+        // Not exactly the polygons any more, but nearly. What is thin is measured from the repaired edges, which can be
+        // two units from the input's, and after a repair the rest of the area decides which way the polygons wind. Of
+        // the random inputs, only some beyond 2^58 have needed either so far.
+        bool isFar = triangulator.Repairs > 0 &&
+            paths.Exists(path => path.Exists(pt => Math.Max(Math.Abs(pt.X), Math.Abs(pt.Y)) > 1L << 58));
+        return TriangleCover.FindErrorBeyond(paths, triangles, isFar ? 2 * MaxRepair : MaxRepair, random, isFar);
     }
 
     private static string? GetErrorOfRefusal(Paths64 paths, bool useDelaunay, Totals totals)
