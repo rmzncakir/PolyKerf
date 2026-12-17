@@ -111,8 +111,7 @@ public class TriangulateTests
         Assert.Equal(1746.5, Clipper.Area(triangles));
     }
 
-    /// <summary>Why this isn't a translation of Clipper2's triangulation: that says it succeeds here, but covers more than
-    /// there is.</summary>
+    /// <summary>Clipper2 2.0 reports success here but covers more than the input.</summary>
     [Theory]
     [InlineData(true, 2559.5)]
     [InlineData(false, 2252.5)]

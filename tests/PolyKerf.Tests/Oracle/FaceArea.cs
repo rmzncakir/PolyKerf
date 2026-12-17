@@ -38,7 +38,6 @@ internal static class FaceArea
     }
 
     /// <summary>Compares a result with the input face by face.</summary>
-    /// <param name="input">The operation.</param>
     /// <param name="solution">Its result, with outers wound counter-clockwise.</param>
     /// <param name="minRadius">Faces that no circle of this radius fits in aren't judged. The engine's rounding can close
     /// or move them.</param>

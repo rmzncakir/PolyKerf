@@ -277,8 +277,8 @@ public abstract partial class ClipperBase
 
     private void Join(Active left, Active right, Active e, Point64 pt)
     {
-        // The region between the edges ends at pt, and linking their ends without pt would cut it off. If it's a gap, the
-        // original doesn't add pt. That's right only where rounding can have made the gap.
+        // when the region between the edges is filled, it ends at pt, and linking their ends without pt would cut it off.
+        // Clipper2 also leaves pt out where they leave a gap, which is right only if rounding can have made the gap
         if (left.OutRec != right.OutRec && (IsFront(left) || IsWide(GetLastOp(left).Pt, pt, GetLastOp(right).Pt))) AddOutPt(e, pt);
 
         if (left.OutRec == right.OutRec) AddLocalMaxPoly(left, right, pt);
@@ -289,7 +289,7 @@ public abstract partial class ClipperBase
         right.JoinWith = JoinWith.Left;
     }
 
-    /// <summary>Whether a triangle is so high on its longest side that rounding its points can't have made it of nothing.</summary>
+    // true if the triangle is too high over its longest side for rounding to have made it from nothing
     private static bool IsWide(Point64 pt1, Point64 pt2, Point64 pt3)
     {
         double twiceArea = ((double)(pt1.X - pt2.X) * (pt3.Y - pt2.Y)) - ((double)(pt1.Y - pt2.Y) * (pt3.X - pt2.X));

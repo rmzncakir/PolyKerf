@@ -17,7 +17,6 @@ internal static class ResultCheck
 
     /// <returns>How much more of these loops is right in the first result than in the second, from -1 to 1. 0 if
     /// the results don't differ.</returns>
-    /// <param name="input">The operation.</param>
     /// <param name="first">A result in the form of <see cref="CppClipper.Run(ClipInput)"/>, or of
     /// <see cref="CppClipper.RunTree"/>.</param>
     /// <param name="second">Another one.</param>

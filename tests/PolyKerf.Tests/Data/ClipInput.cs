@@ -4,7 +4,7 @@ using System.Text;
 
 namespace PolyKerf.Tests.Data;
 
-/// <summary>Everything a boolean operation is given, in a form every engine under test can read.</summary>
+/// <summary>A boolean operation as plain data, which both engines can run.</summary>
 internal sealed record ClipInput(
     ClipType Operation,
     FillRule FillRule,

@@ -8,7 +8,7 @@ namespace PolyKerf.Tests.Engine;
 /// <summary>Makes random inputs. The same number gives the same input on every machine.</summary>
 internal sealed class RandomInput
 {
-    // the upstream cases are there for a reason, so inputs close to them reach code that plain random ones don't
+    // inputs close to the upstream cases reach code that plain random ones rarely do
     private static readonly ClipCase[] UpstreamCases = new[] { "Polygons.txt", "CppTests.txt", "Lines.txt" }
         .SelectMany(ClipFile.Load)
         .Where(c => c.Subjects.Concat(c.OpenSubjects).Concat(c.Clips).Sum(p => p.Length) <= 200)

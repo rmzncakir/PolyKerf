@@ -11,7 +11,7 @@ using System;
 
 namespace PolyKerf;
 
-// Small operations on the rings of the solution and their records.
+// Helpers for the solution's rings.
 public abstract partial class ClipperBase
 {
     private static bool IsInvalidPath(OutPt? op) => op is null || op.Next == op;

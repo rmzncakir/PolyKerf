@@ -62,8 +62,6 @@ internal static class TriangleCover
     }
 
     /// <summary>Compares triangles with polygons whose edges may have been moved a little, at random points.</summary>
-    /// <param name="polygons">The polygons.</param>
-    /// <param name="triangles">The triangles.</param>
     /// <param name="distance">How far an edge may have moved. Points nearer to one only have to be in one triangle or
     /// none.</param>
     /// <param name="random">Chooses the points.</param>

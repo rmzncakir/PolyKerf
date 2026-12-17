@@ -12,7 +12,6 @@ namespace PolyKerf.Tests.Offset;
 internal static class OffsetComparison
 {
     /// <summary>Returns null when the engines agree or PolyKerf is right where they don't, and otherwise what differs.</summary>
-    /// <param name="input">The input.</param>
     /// <param name="onCorrected">Called when PolyKerf is right and the original wrong.</param>
     public static string? FindDifference(OffsetInput input, Action onCorrected)
     {

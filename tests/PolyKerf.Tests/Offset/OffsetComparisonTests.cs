@@ -67,7 +67,7 @@ public class OffsetComparisonTests(ITestOutputHelper output)
             foreach (double delta in end == EndType.Polygon ? deltas.Concat(deltas.Select(d => -d)) : deltas)
             foreach (double arcTolerance in join == JoinType.Round || end == EndType.Round ? new[] { 0, delta / 40 } : [0])
             {
-                // the other kinds are only there for completeness, and large cases take long
+                // large cases take long, so only round joins on polygons run for them
                 if (test.Subjects.Sum(p => p.Length) > 300 && (join != JoinType.Round || end != EndType.Polygon)) continue;
 
                 var input = new OffsetInput([new OffsetPaths(test.Subjects, join, end)], delta, ArcTolerance: Math.Abs(arcTolerance));

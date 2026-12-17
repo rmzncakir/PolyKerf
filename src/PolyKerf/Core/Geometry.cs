@@ -94,7 +94,7 @@ internal static class Geometry
         return Sqr(a * d - c * b) / (c * c + d * d);
     }
 
-    // summed two edges at a time in this order so the rounding matches the original
+    // summed two edges at a time in this order, so it rounds as Clipper2's does
     public static double Area(Path64 path)
     {
         ReadOnlySpan<Point64> pts = CollectionsMarshal.AsSpan(path);

@@ -8,7 +8,7 @@ namespace PolyKerf.Tests.Data;
 /// <summary>Paths that are added to an offset by one call.</summary>
 internal sealed record OffsetPaths(IReadOnlyList<(long X, long Y)[]> Paths, JoinType JoinType, EndType EndType);
 
-/// <summary>Everything an offset is given, in a form every engine under test can read.</summary>
+/// <summary>An offset as plain data.</summary>
 internal sealed record OffsetInput(
     IReadOnlyList<OffsetPaths> Groups,
     double Delta,

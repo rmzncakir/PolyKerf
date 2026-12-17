@@ -15,7 +15,7 @@ namespace PolyKerf;
 /// triangulations", Computers &amp; Structures 47 (1993), for putting the edges in first and improving the triangles
 /// afterwards; and J. R. Shewchuk, "Adaptive precision floating-point arithmetic and fast robust geometric predicates",
 /// Discrete &amp; Computational Geometry 18 (1997), for the limit on the rounding error when a point is tested against a
-/// circle. The code isn't taken from Clipper2 or any other implementation.</para>
+/// circle. The code was written from these papers.</para>
 /// <para>An instance is used once.</para>
 /// </remarks>
 internal sealed partial class Triangulator(bool useDelaunay)
@@ -55,7 +55,7 @@ internal sealed partial class Triangulator(bool useDelaunay)
         return result;
     }
 
-    /// <summary>Takes the triangles that the polygons wind around, and proves that they're the right ones.</summary>
+    /// <summary>Takes the triangles that the polygons wind around, and checks exactly that they're the right ones.</summary>
     /// <remarks>All faces turn the same way, so they can't overlap. The winding changes by the right amount at every edge,
     /// and the faces together have the polygons' area, so none of the polygons' edges got lost.</remarks>
     private TriangulateResult PickTriangles(Paths64 paths, Paths64 solution)

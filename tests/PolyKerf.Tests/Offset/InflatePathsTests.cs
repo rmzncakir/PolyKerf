@@ -141,6 +141,20 @@ public class InflatePathsTests
     }
 
     [Theory]
+    [InlineData(EndType.Polygon)]
+    [InlineData(EndType.Round)]
+    [InlineData(EndType.Square)]
+    public void Single_point_becomes_a_circle_only_with_round_joins(EndType endType)
+    {
+        Paths64 point = [[new(5, 5)]];
+
+        // the join type decides, as in the C++ version. The former C# version went by the end type.
+        Assert.Equal(Math.PI * 1e6, Geometry.Area(Clipper.InflatePaths(point, 1000, JoinType.Round, endType)), Math.PI * 1e4);
+        Assert.Equal(2000.0 * 2000, Geometry.Area(Clipper.InflatePaths(point, 1000, JoinType.Bevel, endType)));
+        Assert.Equal(2000.0 * 2000, Geometry.Area(Clipper.InflatePaths(point, 1000, JoinType.Miter, endType)));
+    }
+
+    [Theory]
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
     [InlineData(double.NegativeInfinity)]

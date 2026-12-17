@@ -97,9 +97,7 @@ internal sealed partial class Triangulator
         }
     }
 
-    /// <param name="piece">The piece.</param>
-    /// <param name="h">The half-edge to the right of the piece, at the end it's followed from.</param>
-    /// <param name="goal">The point at its other end.</param>
+    // h is the half-edge right of the piece at the end it's followed from, and goal the point at its other end
     private bool TryAddAcross(Piece piece, int h, int goal)
     {
         Point64 from = _points[_mesh.Origin(h)], to = _points[goal];

@@ -11,7 +11,7 @@ using Xunit;
 
 namespace PolyKerf.Tests.Triangulation;
 
-/// <summary>Triangulates many random polygons, and proves that every success is one.</summary>
+/// <summary>Triangulates many random polygons and checks every reported success exactly.</summary>
 public class TriangulateRandomTests(ITestOutputHelper output)
 {
     // how far a repaired edge can be from where it was, with something extra for a test that uses floating point

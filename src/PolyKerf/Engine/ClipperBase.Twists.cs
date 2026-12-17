@@ -23,8 +23,8 @@ public abstract partial class ClipperBase
     // is left out, its winding at Q too, since the loop claims only the region around it. A PolyTree may already have
     // nested such a ring under the rest of the ring instead of under the loop, so there it still counts.
     //
-    // Unlike the original, an edge that leaves more beyond it doesn't rule the loop out, since the answer can be the same on
-    // both sides. Then keeping the loop has to make more of it right than wrong.
+    // Clipper2 rules the loop out when an edge leaves more beyond it. Here the loop stays if keeping it makes more of it
+    // right than wrong, since the answer can be the same on both sides of such an edge.
     //
     // With mayWait, waitsFor is the unjudged twist around the loop, if there is one. The answer is then false for now.
     private bool IsTwistARegion(OutRec twist, bool mayWait, out OutRec? waitsFor)
@@ -188,7 +188,7 @@ public abstract partial class ClipperBase
             else if (without == expected) gain -= piece.Area;
         }
 
-        // an equal share is left as the original leaves it, whatever rounding makes of it
+        // a tie keeps Clipper2's result
         return gain > 1e-6 * area;
     }
 

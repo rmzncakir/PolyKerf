@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace PolyKerf.Tests.Data;
 
-/// <summary>Everything a Minkowski sum or difference is given, in a form every engine under test can read.</summary>
+/// <summary>A Minkowski sum or difference as plain data.</summary>
 internal sealed record MinkowskiInput((long X, long Y)[] Pattern, (long X, long Y)[] Path, bool IsSum, bool IsClosed)
 {
     public override string ToString()

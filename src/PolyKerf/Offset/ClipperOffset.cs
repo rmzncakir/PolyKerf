@@ -88,7 +88,8 @@ public sealed partial class ClipperOffset
 
     /// <summary>Adds a path as a group of its own.</summary>
     /// <param name="path">The path. It is copied.</param>
-    /// <param name="joinType">The shape of its corners.</param>
+    /// <param name="joinType">The shape of its corners. A path of a single point becomes a circle with
+    /// <see cref="JoinType.Round"/> and a square with the others.</param>
     /// <param name="endType">Whether it's closed, and if not, the shape of its ends.</param>
     /// <exception cref="ArgumentOutOfRangeException">A coordinate is too large. Nothing has been added.</exception>
     public void AddPath(Path64 path, JoinType joinType, EndType endType)
@@ -99,7 +100,8 @@ public sealed partial class ClipperOffset
 
     /// <summary>Adds paths as one group.</summary>
     /// <param name="paths">The paths. They are copied.</param>
-    /// <param name="joinType">The shape of their corners.</param>
+    /// <param name="joinType">The shape of their corners. A path of a single point becomes a circle with
+    /// <see cref="JoinType.Round"/> and a square with the others.</param>
     /// <param name="endType">Whether they are closed, and if not, the shape of their ends.</param>
     /// <exception cref="ArgumentOutOfRangeException">A coordinate is too large. Nothing has been added.</exception>
     public void AddPaths(Paths64 paths, JoinType joinType, EndType endType)

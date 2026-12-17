@@ -11,7 +11,7 @@ using System;
 
 namespace PolyKerf;
 
-// Small questions about edges in the AEL and the vertices they come from.
+// Helpers for edges in the AEL.
 public abstract partial class ClipperBase
 {
     private static bool IsOdd(int val) => (val & 1) != 0;

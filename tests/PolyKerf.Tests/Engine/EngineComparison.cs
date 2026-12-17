@@ -11,7 +11,6 @@ namespace PolyKerf.Tests.Engine;
 internal static class EngineComparison
 {
     /// <summary>Returns null when the engines agree or PolyKerf is right where they don't, and otherwise what differs.</summary>
-    /// <param name="input">The input.</param>
     /// <param name="onCorrected">Called when PolyKerf is right and the original wrong.</param>
     public static string? FindDifference(ClipInput input, Action onCorrected)
     {
@@ -34,7 +33,6 @@ internal static class EngineComparison
 
     /// <summary>Whether a result made by a union is right where the original's is wrong.</summary>
     /// <param name="paths">What the union is made of.</param>
-    /// <param name="fillRule">Its fill rule.</param>
     /// <param name="ours">The result in the form of <see cref="CppClipper.Run(ClipInput)"/>.</param>
     /// <param name="cpp">The original's.</param>
     public static bool IsCorrected(Paths64 paths, FillRule fillRule, long[] ours, long[] cpp) => ResultCheck.Compare(

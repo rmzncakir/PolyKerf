@@ -282,8 +282,8 @@ internal sealed class TriangleMesh
             _suspects.Push(added);
             top = added ^ 1;
 
-            // Right now this has little to undo. If it waits until the gap is full, one point can have got so many edges that
-            // it takes forever.
+            // Done here while there's little to undo. Waiting until the gap is full can give one point so many edges that it
+            // gets very slow.
             SwapIllegal();
         }
 

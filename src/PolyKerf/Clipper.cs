@@ -143,7 +143,8 @@ public static partial class Clipper
     /// holes the other way.</param>
     /// <param name="delta">The offset distance. Polygons grow when it's positive and shrink when it's negative. Lines get
     /// twice this width, whatever its sign. A distance under 0.5 only merges the polygons.</param>
-    /// <param name="joinType">The shape of the corners.</param>
+    /// <param name="joinType">The shape of the corners. A path of a single point becomes a circle with
+    /// <see cref="JoinType.Round"/> and a square with the others.</param>
     /// <param name="endType">Whether the paths are closed, and if not, the shape of their ends.</param>
     /// <param name="miterLimit">See <see cref="ClipperOffset.MiterLimit"/>.</param>
     /// <param name="arcTolerance">See <see cref="ClipperOffset.ArcTolerance"/>.</param>
@@ -166,7 +167,8 @@ public static partial class Clipper
     /// <param name="delta">The offset distance. Polygons grow when it's positive and shrink when it's negative. Lines get
     /// twice this width, whatever its sign. A distance under half a unit of the last kept decimal only merges the
     /// polygons.</param>
-    /// <param name="joinType">The shape of the corners.</param>
+    /// <param name="joinType">The shape of the corners. A path of a single point becomes a circle with
+    /// <see cref="JoinType.Round"/> and a square with the others.</param>
     /// <param name="endType">Whether the paths are closed, and if not, the shape of their ends.</param>
     /// <param name="miterLimit">See <see cref="ClipperOffset.MiterLimit"/>.</param>
     /// <param name="precision">The number of decimals to keep, from -8 to 8.</param>
