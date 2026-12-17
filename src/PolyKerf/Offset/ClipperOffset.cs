@@ -127,6 +127,17 @@ public sealed partial class ClipperOffset
     {
         ArgumentNullException.ThrowIfNull(solution);
 
+        // clean up self-intersections ...
+        var clipper = new Clipper64 { PreserveCollinear = PreserveCollinear, ReverseSolution = ReverseSolution };
+        clipper.AddSubject(GetRawPaths(delta));
+
+        // outers are wound positively, whatever the orientation of the input
+        if (!clipper.Execute(ClipType.Union, FillRule.Positive, solution)) throw new ClippingException();
+    }
+
+    /// <summary>Returns the offset paths before their positive union is made.</summary>
+    internal Paths64 GetRawPaths(double delta)
+    {
         if (!(Math.Abs(delta) < Geometry.MaxCoord)) throw DeltaOutOfRange(delta);
 
         _solution = [];
@@ -143,12 +154,7 @@ public sealed partial class ClipperOffset
             }
         }
 
-        // clean up self-intersections ...
-        var clipper = new Clipper64 { PreserveCollinear = PreserveCollinear, ReverseSolution = ReverseSolution };
-        clipper.AddSubject(raw);
-
-        // outers are wound positively, whatever the orientation of the input
-        if (!clipper.Execute(ClipType.Union, FillRule.Positive, solution)) throw new ClippingException();
+        return raw;
     }
 
     private static double CheckNumber(double value, string parameterName) =>

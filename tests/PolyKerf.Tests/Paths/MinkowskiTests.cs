@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using PolyKerf.Tests.Data;
 using PolyKerf.Tests.Engine;
 using PolyKerf.Tests.Oracle;
@@ -16,19 +17,26 @@ public class MinkowskiTests(ITestOutputHelper output)
     public static bool IsAvailable => CppClipper.IsAvailable;
 
     [Fact(Skip = CppClipper.SkipReason, SkipUnless = nameof(IsAvailable))]
-    public void Random_input_gives_the_same_points_as_the_original() => RandomRun.Compare(output, "POLYKERF_MINKOWSKI_SETS",
-        20_000, RandomInput.CreateMinkowski, FindDifference, Smaller);
+    public void Random_input_gives_the_same_points_as_the_original_or_better_ones()
+    {
+        int corrected = 0;
+
+        RandomRun.Compare(output, "POLYKERF_MINKOWSKI_SETS", 20_000, RandomInput.CreateMinkowski,
+            input => FindDifference(input, () => Interlocked.Increment(ref corrected)), Smaller);
+
+        output.WriteLine($"{corrected} of them differ because PolyKerf corrects the original.");
+    }
 
     /// <summary>Every path of every case with the next one, each way round.</summary>
     [Theory(Skip = CppClipper.SkipReason, SkipUnless = nameof(IsAvailable))]
     [InlineData("CppTests.txt")]
     [InlineData("Polygons.txt")]
-    public void Every_case_gives_the_same_points_as_the_original(string fileName)
+    public void Every_case_gives_the_same_points_as_the_original_or_better_ones(string fileName)
     {
         // beyond this many points a pair takes long, and adds nothing but more of the same edges
         (long X, long Y)[][] paths = ClipFile.Load(fileName).SelectMany(c => c.Subjects.Concat(c.Clips))
             .Select(path => path.Take(16).ToArray()).ToArray();
-        int compared = 0;
+        int compared = 0, corrected = 0;
 
         for (int i = 1; i < paths.Length && compared < 8_000; i++)
         {
@@ -36,13 +44,13 @@ public class MinkowskiTests(ITestOutputHelper output)
             foreach (bool isClosed in new[] { true, false })
             {
                 var input = new MinkowskiInput(paths[i - 1], paths[i], isSum, isClosed);
-                string? difference = FindDifference(input);
+                string? difference = FindDifference(input, () => corrected++);
                 Assert.True(difference is null, $"{input}\n{difference}");
                 compared++;
             }
         }
 
-        output.WriteLine($"{fileName}: {compared} inputs compared with C++.");
+        output.WriteLine($"{fileName}: {compared} inputs compared with C++, {corrected} corrected.");
         Assert.NotEqual(0, compared);
     }
 
@@ -158,7 +166,7 @@ public class MinkowskiTests(ITestOutputHelper output)
         Assert.NotEmpty(Minkowski.Diff(Small, far, true));
     }
 
-    private static string? FindDifference(MinkowskiInput input)
+    private static string? FindDifference(MinkowskiInput input, Action onCorrected)
     {
         static Path64 ToPath((long X, long Y)[] path) => new(path.Select(pt => new Point64(pt.X, pt.Y)));
 
@@ -167,9 +175,15 @@ public class MinkowskiTests(ITestOutputHelper output)
         long[] ours = CppClipper.Pack(solution.Select(p => p.Select(pt => (pt.X, pt.Y)).ToArray()).ToList());
         long[] cpp = CppClipper.Run(input);
 
-        return ours.AsSpan().SequenceEqual(cpp)
-            ? null
-            : $"Minkowski\nPolyKerf: {string.Join(' ', ours)}\nC++:      {string.Join(' ', cpp)}";
+        if (ours.AsSpan().SequenceEqual(cpp)) return null;
+
+        if (EngineComparison.IsCorrected(Minkowski.Quads(pattern, path, input.IsSum, input.IsClosed), FillRule.NonZero, ours, cpp))
+        {
+            onCorrected();
+            return null;
+        }
+
+        return $"Minkowski\nPolyKerf: {string.Join(' ', ours)}\nC++:      {string.Join(' ', cpp)}";
     }
 
     private static IEnumerable<MinkowskiInput> Smaller(MinkowskiInput input)

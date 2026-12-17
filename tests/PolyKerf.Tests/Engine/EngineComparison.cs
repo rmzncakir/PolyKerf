@@ -32,6 +32,14 @@ internal static class EngineComparison
         return null;
     }
 
+    /// <summary>Whether a result made by a union is right where the original's is wrong.</summary>
+    /// <param name="paths">What the union is made of.</param>
+    /// <param name="fillRule">Its fill rule.</param>
+    /// <param name="ours">The result in the form of <see cref="CppClipper.Run(ClipInput)"/>.</param>
+    /// <param name="cpp">The original's.</param>
+    public static bool IsCorrected(Paths64 paths, FillRule fillRule, long[] ours, long[] cpp) => ResultCheck.Compare(
+        new ClipInput(ClipType.Union, fillRule, [.. paths.Select(path => path.Select(pt => (pt.X, pt.Y)).ToArray())], [], []), ours, cpp) > 0;
+
     private static bool IsCorrected(ClipInput input, (long[] Closed, long[] Open) ours, (long[] Closed, long[] Open) cpp) =>
         ours.Open.AsSpan().SequenceEqual(cpp.Open) && ResultCheck.Compare(input, ours.Closed, cpp.Closed) > 0;
 

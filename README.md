@@ -48,7 +48,7 @@ Clipper2 3.0 has none. That of version 2.0 reported success but covered the wron
 
 `dotnet test` runs everything. The test inputs in `tests/data` come from Clipper2. Three more checks use random input:
 
-- The results of clipping, offsetting and the other path functions must match those of the original C++ version point for point. Where clipping gives something else, a count with exact integers must show that PolyKerf is right there and the original isn't. This needs the [C++ reference build](tests/oracle/README.md) and is skipped without it.
+- The results of clipping, offsetting and the other path functions must match those of the original C++ version point for point. Where a union or another clipping operation gives something else, a count with exact integers must show that PolyKerf is right there and the original isn't. This needs the [C++ reference build](tests/oracle/README.md) and is skipped without it.
 - Triangles must cover their polygons exactly once. This is proved with integers only, without using the triangulation's own check.
 - Areas must match a separate calculation made with [NetTopologySuite](https://github.com/NetTopologySuite/NetTopologySuite) (BSD-3-Clause), which only the tests depend on.
 

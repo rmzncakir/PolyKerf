@@ -81,7 +81,7 @@ public static class Minkowski
     }
 
     // what each edge of the pattern covers along each edge of the path
-    private static Paths64 Quads(Path64 pattern, Path64 path, bool isSum, bool isClosed)
+    internal static Paths64 Quads(Path64 pattern, Path64 path, bool isSum, bool isClosed)
     {
         var placed = new Path64[path.Count];
 

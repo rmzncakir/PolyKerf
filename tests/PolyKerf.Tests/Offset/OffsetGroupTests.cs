@@ -325,7 +325,7 @@ public class OffsetGroupTests
             List<OffsetPaths> input = groups
                 .Select(g => new OffsetPaths([.. g.Select(path => path.Select(pt => (pt.X, pt.Y)).ToArray())], join, end)).ToList();
             Assert.Null(OffsetComparison.FindDifference(
-                new OffsetInput(input, delta, miterLimit, arcTolerance, ReverseSolution: reverse)));
+                new OffsetInput(input, delta, miterLimit, arcTolerance, ReverseSolution: reverse), () => { }));
         }
 
         return solution;

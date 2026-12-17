@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using PolyKerf.Tests.Data;
 using PolyKerf.Tests.Engine;
 using PolyKerf.Tests.Oracle;
@@ -15,8 +16,15 @@ public class OffsetComparisonTests(ITestOutputHelper output)
     public static bool IsAvailable => CppClipper.IsAvailable;
 
     [Fact(Skip = CppClipper.SkipReason, SkipUnless = nameof(IsAvailable))]
-    public void Random_offsets_give_the_same_points_as_the_original() => RandomRun.Compare(output, "POLYKERF_OFFSET_SETS",
-        ShortRun, RandomInput.CreateOffset, OffsetComparison.FindDifference, OffsetComparison.Smaller);
+    public void Random_offsets_give_the_same_points_as_the_original_or_better_ones()
+    {
+        int corrected = 0;
+
+        RandomRun.Compare(output, "POLYKERF_OFFSET_SETS", ShortRun, RandomInput.CreateOffset,
+            input => OffsetComparison.FindDifference(input, () => Interlocked.Increment(ref corrected)), OffsetComparison.Smaller);
+
+        output.WriteLine($"{corrected} of them differ because PolyKerf corrects the original.");
+    }
 
     /// <summary>The comparison would mean little if most of its offsets came out empty.</summary>
     [Fact]
@@ -44,10 +52,10 @@ public class OffsetComparisonTests(ITestOutputHelper output)
     [InlineData("CppTests.txt")]
     [InlineData("Polygons.txt")]
     [InlineData("PolytreeHoleOwner.txt")]
-    public void Every_case_gives_the_same_points_as_the_original(string fileName)
+    public void Every_case_gives_the_same_points_as_the_original_or_better_ones(string fileName)
     {
         Assert.SkipUnless(CppClipper.IsAvailable, CppClipper.SkipReason);
-        int compared = 0;
+        int compared = 0, corrected = 0;
 
         foreach (ClipCase test in ClipFile.Load(fileName).Where(c => c.Subjects.Count > 0))
         {
@@ -63,13 +71,13 @@ public class OffsetComparisonTests(ITestOutputHelper output)
                 if (test.Subjects.Sum(p => p.Length) > 300 && (join != JoinType.Round || end != EndType.Polygon)) continue;
 
                 var input = new OffsetInput([new OffsetPaths(test.Subjects, join, end)], delta, ArcTolerance: Math.Abs(arcTolerance));
-                string? difference = OffsetComparison.FindDifference(input);
+                string? difference = OffsetComparison.FindDifference(input, () => corrected++);
                 Assert.True(difference is null, $"{fileName} {test.Number}, {join} {end} {delta}: {difference}");
                 compared++;
             }
         }
 
-        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{fileName}: {compared} offsets compared with C++."));
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{fileName}: {compared} offsets compared with C++, {corrected} corrected."));
         Assert.NotEqual(0, compared);
     }
 }
