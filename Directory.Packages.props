@@ -7,4 +7,9 @@
     <PackageVersion Include="NetTopologySuite" Version="2.6.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
+  <!-- Benchmark-only packages: the measuring tool, and the last C# version of Clipper2 to compare with. -->
+  <ItemGroup>
+    <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
+    <PackageVersion Include="Clipper2" Version="2.0.0" />
+  </ItemGroup>
 </Project>

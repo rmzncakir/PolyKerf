@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>$(ProductName).Benchmarks</AssemblyName>
+    <RootNamespace>$(ProductName).Benchmarks</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="Clipper2" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="data\*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PolyKerf\PolyKerf.csproj" />
+  </ItemGroup>
+</Project>
