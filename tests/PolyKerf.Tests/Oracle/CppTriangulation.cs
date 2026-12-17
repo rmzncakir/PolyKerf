@@ -17,8 +17,7 @@ internal static unsafe partial class CppTriangulation
     public static bool IsAvailable { get; } =
         NativeLibrary.TryLoad(Library, typeof(CppTriangulation).Assembly, null, out _);
 
-    /// <summary>Only for input that PolyKerf finished with. The original loops for ever on some, and can't be
-    /// stopped.</summary>
+    /// <summary>Only for input that's known to work. The original loops for ever on some, and can't be stopped.</summary>
     public static (int Result, long[] Triangles) Run(IReadOnlyCollection<(long X, long Y)[]> paths, bool useDelaunay)
     {
         long* solution = null;

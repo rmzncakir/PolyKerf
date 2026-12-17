@@ -8,13 +8,22 @@ PolyKerf is a C# port of [Clipper2](https://github.com/PolyClipping/Clipper2), w
 
 ## Differences from Clipper2
 
-Results match those of Clipper2's C++ version 3.0 point for point, as far as the [tests](#tests) reach. The names are close to those of its former C# version. These things differ:
+Except for triangulation, results match those of Clipper2's C++ version 3.0 point for point, as far as the [tests](#tests) reach. The names are close to those of its former C# version. These things differ:
 
 **Bad input is refused instead of giving an empty or wrong result**
 
 - A coordinate or a distance that isn't a number, or is too large, throws an `ArgumentOutOfRangeException`. Coordinates, multiplied by 10 to the power of the kept decimals, can go up to 2^61 - 1. That also holds for the results of `InflatePaths` and `Minkowski`.
 - If the engine fails, the functions of `Clipper` and `Minkowski`, and `ClipperOffset.Execute`, throw a `ClippingException`.
 - `RamerDouglasPeucker` refuses a negative distance.
+
+**Triangulation is not a translation**
+
+Clipper2 3.0 has none. That of version 2.0 reported success but covered the wrong area for 2.2% of 100,000 generated parts with holes, and never ended on some other input. So `Triangulate` has the same signature, but is a constrained Delaunay triangulation of PolyKerf's own:
+
+- A result of `Success` has passed an exact check that the triangles cover the polygons once, apart from the next point.
+- Edges may cross by up to two units of the last kept decimal, because the result of `Union` can have such edges after rounding. With 4 decimals that is 0.0002. One of the edges is then led through the end of the other, and slivers that rounding turned inside out are left out.
+- Anything deeper gives `PathsIntersect` and no triangles. Call `Union` on the paths first, or once more if they already come from one. That was needed for 2 of 400,000 random unions, and one more `Union` was enough for both.
+- Coordinates beyond about 2^58, multiplied by 10 to the power of the kept decimals, are the exception: there the result of `Union` itself can have edges that cross much deeper, as in the original, and `Triangulate` refuses them.
 
 **Other behaviour**
 
@@ -33,12 +42,13 @@ Results match those of Clipper2's C++ version 3.0 point for point, as far as the
 
 ## Tests
 
-`dotnet test` runs everything. The test inputs in `tests/data` come from Clipper2. Two more checks use random input:
+`dotnet test` runs everything. The test inputs in `tests/data` come from Clipper2. Three more checks use random input:
 
 - The results of clipping, offsetting and the other path functions must match those of the original C++ version point for point. This needs the [C++ reference build](tests/oracle/README.md) and is skipped without it.
+- Triangles must cover their polygons exactly once. This is proved with integers only, without using the triangulation's own check.
 - Areas must match a separate calculation made with [NetTopologySuite](https://github.com/NetTopologySuite/NetTopologySuite) (BSD-3-Clause), which only the tests depend on.
 
-`POLYKERF_RANDOM_SETS` (clipping), `POLYKERF_OFFSET_SETS` (offsetting), `POLYKERF_MINKOWSKI_SETS` (Minkowski sums and differences), `POLYKERF_AREA_SETS` (areas) and `POLYKERF_PARTS_SETS` (unions of the differences of convex parts) set how many random inputs are compared.
+`POLYKERF_RANDOM_SETS` (clipping), `POLYKERF_OFFSET_SETS` (offsetting), `POLYKERF_MINKOWSKI_SETS` (Minkowski sums and differences), `POLYKERF_TRIANGLE_SETS` (triangulation), `POLYKERF_AREA_SETS` (areas) and `POLYKERF_PARTS_SETS` (unions of the differences of convex parts) set how many random inputs are used.
 
 ## License
 

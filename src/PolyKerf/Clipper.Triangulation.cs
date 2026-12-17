@@ -3,8 +3,9 @@
 * Website   :  https://www.angusj.com                                          *
 * Copyright :  Angus Johnson 2010-2026                                         *
 * License   :  https://www.boost.org/LICENSE_1_0.txt                           *
-* Modified  :  Translated to C# and changed for PolyKerf. Based on             *
-*              clipper.triangulation.cpp, Clipper2 C++ 2.0 (commit 4be46556)   *
+* Modified  :  Translated to C# and changed for PolyKerf. The functions are    *
+*              those of clipper.triangulation.h, Clipper2 C++ 2.0 (commit      *
+*              4be46556), but what they do is PolyKerf's own                   *
 *******************************************************************************/
 
 using System;
@@ -15,6 +16,9 @@ namespace PolyKerf;
 public static partial class Clipper
 {
     /// <summary>Cuts polygons into triangles that use only the polygons' own points.</summary>
+    /// <remarks>Edges may cross by up to two units, since the result of a union can have such edges after rounding. One of them
+    /// is then led through the end of the other. If the result is <see cref="TriangulateResult.PathsIntersect"/>, a union
+    /// with <see cref="FillRule.NonZero"/> removes the crossings.</remarks>
     /// <param name="paths">The polygons. Outers may be wound either way, but all the same way, with their holes the other
     /// way. They may touch, but not cross themselves or each other.</param>
     /// <param name="solution">Receives the triangles, all wound the same way. It's empty unless the result is
@@ -33,6 +37,10 @@ public static partial class Clipper
 
     /// <summary>Cuts polygons into triangles that use only the polygons' own points, rounded to the kept
     /// decimals.</summary>
+    /// <remarks>Edges may cross by up to two units of the last decimal that's kept, since the result of a union can have such
+    /// edges after rounding. One of them is then led through the end of the other. If the result is
+    /// <see cref="TriangulateResult.PathsIntersect"/>, a union with <see cref="FillRule.NonZero"/> removes the
+    /// crossings.</remarks>
     /// <param name="paths">The polygons. Outers may be wound either way, but all the same way, with their holes the other
     /// way. They may touch, but not cross themselves or each other.</param>
     /// <param name="decimalPlaces">The number of decimals to keep, from -8 to 8.</param>

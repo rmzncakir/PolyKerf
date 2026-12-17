@@ -51,7 +51,7 @@ internal static class PartShapes
     {
         int columns = 1 + random.Next(4), rows = 1 + random.Next(3);
         double width = columns * 30, height = rows * 30;
-        List<(double X, double Y)[]> paths = [RoundedRectangle(0, 0, width, height, random.Next(3) * 5, 2 + random.Next(12))];
+        List<(double X, double Y)[]> paths = [RoundedRectangle(0, 0, width, height, random.Next(3) * 3, 2 + random.Next(12))];
 
         for (int i = 0; i < columns * rows; i++)
         {
@@ -135,7 +135,7 @@ internal static class PartShapes
     // an L or a U, which can have a hole that touches the outline at one point
     private static List<(double X, double Y)[]> Bracket(Random random)
     {
-        double width = 60 + random.Next(60), height = 60 + random.Next(60), arm = 12 + random.Next(12);
+        double width = 64 + random.Next(60), height = 64 + random.Next(60), arm = 12 + random.Next(12);
         var outline = new List<(double X, double Y)> { (0, 0), (width, 0) };
 
         if (random.Next(2) == 0)

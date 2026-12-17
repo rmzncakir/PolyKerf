@@ -14,4 +14,4 @@ On Windows, `tests/oracle/build.ps1` finds Visual Studio's CMake and does this f
 
 The port follows Clipper2 commit `7f9b3ac6`, so compare against that commit.
 
-Version 3.0 has no triangulation. To compare that too, check out the last version that had it, commit `4be46556` of the archived AngusJohnson/Clipper2, as `_ref/clipper2-old`, and add `-DCLIPPER2_OLD_DIR=_ref/clipper2-old` to the first cmake command.
+Version 3.0 has no triangulation. That of PolyKerf is its own, and one test shows why: it needs the last version that had one, commit `4be46556` of the archived AngusJohnson/Clipper2. Check it out as `_ref/clipper2-old`, and add `-DCLIPPER2_OLD_DIR=_ref/clipper2-old` to the first cmake command.
