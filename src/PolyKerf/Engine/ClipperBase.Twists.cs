@@ -24,7 +24,12 @@ public abstract partial class ClipperBase
     // nested such a ring under the rest of the ring instead of under the loop, so there it still counts.
     //
     // Clipper2 rules the loop out when an edge leaves more beyond it. Here the loop stays if keeping it makes more of it
-    // right than wrong, since the answer can be the same on both sides of such an edge.
+    // right than wrong, since the answer can be the same on both sides of such an edge. Measuring that takes doubles,
+    // which are precise enough only near the loop's first corner. A loop that reaches farther, or that such an edge
+    // enters from farther out, goes as in Clipper2.
+    //
+    // Rounding, or the doubles that look for crossings, can also split off a large loop where a corner of the ring
+    // touches one of its edges. It's judged the same way, and as no edge cuts most such loops, the tests are exact.
     //
     // With mayWait, waitsFor is the unjudged twist around the loop, if there is one. The answer is then false for now.
     private bool IsTwistARegion(OutRec twist, bool mayWait, out OutRec? waitsFor)
@@ -46,6 +51,9 @@ public abstract partial class ClipperBase
         int subjWind = 0, clipWind = 0;
         bool isCut = false;
 
+        // cutting the loop into pieces needs it, and every edge that enters it, near enough
+        bool canCut = loop.IsSmall;
+
         foreach (LocalMinima lm in _minimaList)
         {
             if (lm.IsOpen) continue;
@@ -65,16 +73,13 @@ public abstract partial class ClipperBase
                 if (!loop.AddEdgeWinding(u0, u1, ref wind)) return false;
                 if (!loop.IsInReach(u0, u1)) continue;
 
-                bool isLocal = loop.IsLocal(u0) && loop.IsLocal(u1);
-
-                if (loop.IsEnteredBy(u0, u1) && (!isLocal || !loop.CutIsNear(u0, u1, u0, u1)))
+                if (loop.IsEnteredBy(u0, u1))
                 {
-                    if (!isLocal) return false;
-
-                    isCut = true;
+                    canCut &= loop.IsLocal(u0) && loop.IsLocal(u1);
+                    isCut |= !loop.CutIsNear(u0, u1, u0, u1);
                 }
 
-                if (isLocal) nearEdges.Add((u0, u1));
+                nearEdges.Add((u0, u1));
             } while ((v.Flags & VertexFlags.LocalMin) == 0);
         }
 
@@ -97,7 +102,9 @@ public abstract partial class ClipperBase
                 if (ring != outrec && !_usingPolyTree && loop.IsDeep(u) && loop.IsDeep(v)) continue;
                 if (!loop.AddEdgeWinding(u, v, ref wind)) return false;
                 if (!loop.IsEnteredBy(u, v)) continue;
-                if (ring != outrec || !loop.IsLocal(u) || !loop.IsLocal(v)) return false;
+                if (ring != outrec) return false;
+
+                canCut &= loop.IsLocal(u) && loop.IsLocal(v);
 
                 // as with input edges: rounding can move a corner of the ring into a loop that is a large region
                 if (!nearEdges.Exists(s => loop.CutIsNear(u, v, s.A, s.B))) isCut = true;
@@ -131,7 +138,7 @@ public abstract partial class ClipperBase
         }
 
         return isCut
-            ? IsBetterKept(loop, loopWind, outrec, outrec is null ? otherWind : restWind + otherWind)
+            ? canCut && IsBetterKept(loop, loopWind, outrec, outrec is null ? otherWind : restWind + otherWind)
             : IsFilledAt(subjWind, clipWind) == restWind < 0;
     }
 

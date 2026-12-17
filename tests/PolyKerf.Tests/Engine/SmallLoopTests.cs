@@ -205,6 +205,27 @@ public class SmallLoopTests
         }
     }
 
+    /// <summary>A hole as large as the triangles around it, which touches the ring around it at a corner. At some scales
+    /// rounding turns the touch into a crossing. Far out the hole is too large for doubles to measure to a fraction of a
+    /// unit, but no edge cuts it, so the answer at one point inside it is enough.</summary>
+    [Theory]
+    [InlineData(1L)]
+    [InlineData(1_000_000_000L)]
+    [InlineData(100_000_000_000L)]
+    public void Large_hole_is_kept_at_every_scale(long scale)
+    {
+        var input = new ClipInput(ClipType.Union, FillRule.NonZero,
+            [[(9, 50), (38, 27), (35, 13)], [(38, 20), (27, 20), (30, 38)], [(50, 32), (34, 36), (14, 46)]], [], []);
+        double expected = FaceArea.Measure(RandomInput.Scale(input, 10_000)).Area / 1e8;
+        ClipInput scaled = RandomInput.Scale(input, 10_000 * scale);
+
+        Assert.Equal(expected, GetGridArea(EngineComparison.Run(scaled).Closed, 10_000 * scale), 0.01);
+
+        // if this fails, the original has been corrected too: it fills the hole
+        if (CppClipper.IsAvailable && scale == 1_000_000_000)
+            Assert.Equal(35.37, GetGridArea(CppClipper.Run(scaled).Closed, 10_000 * scale) - expected, 0.01);
+    }
+
     private static TwistLoop MakeLoop(params (long X, long Y)[] corners)
     {
         var outrec = new OutRec(0);
@@ -224,6 +245,23 @@ public class SmallLoopTests
         (RandomInput.Scale(new ClipInput(operation, fillRule, subjects, [], clips), 10_000), lost);
 
     private static double GetArea(long[] result) => Math.Abs(Geometry.Area(ClipInput.ToPaths64(ResultCheck.GetPaths(result))));
+
+    // in units of the grid, added up in integers that hold the products of the largest coordinates
+    private static double GetGridArea(long[] result, long scale)
+    {
+        Int128 twiceArea = 0;
+
+        foreach ((long X, long Y)[] path in ResultCheck.GetPaths(result))
+        {
+            for (int i = 0; i < path.Length; i++)
+            {
+                ((long X, long Y) a, (long X, long Y) b) = (path[i], path[(i + 1) % path.Length]);
+                twiceArea += ((Int128)a.X * b.Y) - ((Int128)b.X * a.Y);
+            }
+        }
+
+        return Math.Abs((double)twiceArea) / 2 / scale / scale;
+    }
 
     private static void AssertArea(ClipInput input, long[] result)
     {

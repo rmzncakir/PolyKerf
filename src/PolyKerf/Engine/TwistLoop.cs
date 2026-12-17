@@ -9,6 +9,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 
 namespace PolyKerf;
 
@@ -22,7 +23,7 @@ internal sealed class TwistLoop
     /// than ten.</summary>
     public const int MaxCuts = 50;
 
-    // relative to the first corner, doubles below this give distances to within a thousandth of a unit
+    // relative to the first corner, doubles below this place the cuts of GetPieces to within a thousandth of a unit
     private const long LocalLimit = 1L << 40;
 
     private readonly Point64[] _corners;
@@ -34,9 +35,10 @@ internal sealed class TwistLoop
         _corners = [op.Pt, op.Next.Pt, op.Next.Next.Pt];
 
         foreach (Point64 c in _corners)
-            if (!IsInRange(c) || !IsLocal(c)) return;
+            if (!IsInRange(c)) return;
 
         IsUsable = true;
+        IsSmall = IsLocal(_corners[1]) && IsLocal(_corners[2]);
         _orient = Geometry.CrossProductSign(_corners[0], _corners[1], _corners[2]);
 
         // the loop's centroid, rounded to half units
@@ -52,12 +54,16 @@ internal sealed class TwistLoop
         _bottom = Math.Max(Math.Max(_corners[0].Y, _corners[1].Y), _corners[2].Y) + 1;
     }
 
-    /// <summary>False when the loop is too large, or too far out, for the tests to be reliable.</summary>
+    /// <summary>False when a corner is out of range.</summary>
     public bool IsUsable { get; }
+
+    /// <summary>Whether the loop is small enough for <see cref="GetPieces"/>.</summary>
+    public bool IsSmall { get; }
 
     /// <summary>A point inside the loop, in half units.</summary>
     public Point64 Q { get; }
 
+    /// <summary>Whether a point is near enough for <see cref="GetPieces"/>.</summary>
     public bool IsLocal(Point64 pt) =>
         Math.Abs(pt.X - _corners[0].X) < LocalLimit && Math.Abs(pt.Y - _corners[0].Y) < LocalLimit;
 
@@ -251,11 +257,7 @@ internal sealed class TwistLoop
         if (pt.X <= _left || pt.X >= _right || pt.Y <= _top || pt.Y >= _bottom || !IsStrictlyInside(pt)) return false;
 
         for (int i = 0; i < 3; i++)
-        {
-            double dist = Geometry.PerpendicDistFromLineSqrd(pt, _corners[i], _corners[(i + 1) % 3]);
-
-            if (!(dist >= NearDist * NearDist)) return false;
-        }
+            if (IsNearLine(pt, _corners[i], _corners[(i + 1) % 3])) return false;
 
         return true;
     }
@@ -268,27 +270,33 @@ internal sealed class TwistLoop
         Geometry.CrossProductSign(_corners[1], _corners[2], pt) == _orient &&
         Geometry.CrossProductSign(_corners[2], _corners[0], pt) == _orient;
 
-    private bool IsNear(Point64 pt, Point64 s0, Point64 s1)
+    // Whether pt is within NearDist of the segment. A point that near an end is that end, since both are whole
+    // units, so otherwise it has to be beside the segment.
+    private static bool IsNear(Point64 pt, Point64 s0, Point64 s1)
     {
-        Point64 ip = _corners[0];
-        double px = pt.X - ip.X, py = pt.Y - ip.Y;
-        double x = s0.X - ip.X, y = s0.Y - ip.Y;
+        if (pt == s0 || pt == s1) return true;
+        if (s0 == s1) return false;
 
-        if (s0 != s1)
-        {
-            double dx = s1.X - ip.X - x, dy = s1.Y - ip.Y - y;
-            double t = ((px - x) * dx + (py - y) * dy) / (dx * dx + dy * dy);
-            t = t < 0 ? 0 : t > 1 ? 1 : t;
-            x += t * dx;
-            y += t * dy;
-        }
+        Int128 dx = s1.X - s0.X, dy = s1.Y - s0.Y;
+        Int128 dot = (dx * (pt.X - s0.X)) + (dy * (pt.Y - s0.Y));
+        return dot > 0 && dot < (dx * dx) + (dy * dy) && IsNearLine(pt, s0, s1);
+    }
 
-        return Geometry.Sqr(px - x) + Geometry.Sqr(py - y) < NearDist * NearDist;
+    // Whether pt is within NearDist, 0.7, of the line through a and b: 10 |cross| < 7 |b - a|, squared and exact. As
+    // with PerpendicDistFromLineSqrd, every point is near a line through one point.
+    private static bool IsNearLine(Point64 pt, Point64 a, Point64 b)
+    {
+        if (a == b) return true;
+
+        Int128 dx = b.X - a.X, dy = b.Y - a.Y;
+        BigInteger cross = (dx * (pt.Y - a.Y)) - (dy * (pt.X - a.X));
+        return 100 * cross * cross < 49 * (BigInteger)((dx * dx) + (dy * dy));
     }
 
     private static Point64 Doubled(Point64 pt) => new(2 * pt.X, 2 * pt.Y);
 
-    private static long HalfUnits(long sum) => (long)Math.Round(2.0 * sum / 3, MidpointRounding.AwayFromZero);
+    // 2 sum / 3 to the nearest whole number, which is never a tie
+    private static long HalfUnits(long sum) => (long)(((2 * (Int128)sum) + Int128.Sign(sum)) / 3);
 
     private static bool IsInRange(Point64 pt) =>
         pt.X is >= -Geometry.MaxCoord and <= Geometry.MaxCoord && pt.Y is >= -Geometry.MaxCoord and <= Geometry.MaxCoord;
