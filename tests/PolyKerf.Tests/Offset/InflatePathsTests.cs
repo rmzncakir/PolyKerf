@@ -186,6 +186,28 @@ public class InflatePathsTests
     }
 
     [Fact]
+    public void Undefined_types_and_settings_are_refused_by_name()
+    {
+        var offset = new ClipperOffset();
+        Path64 square = [new(0, 0), new(10, 0), new(10, 10), new(0, 10)];
+
+        Assert.Equal("joinType", Assert.Throws<ArgumentOutOfRangeException>(
+            () => offset.AddPath(square, (JoinType)4, EndType.Polygon)).ParamName);
+        Assert.Equal("endType", Assert.Throws<ArgumentOutOfRangeException>(
+            () => offset.AddPaths([square], JoinType.Round, (EndType)5)).ParamName);
+        Assert.Throws<ArgumentOutOfRangeException>(() => offset.AddPaths([], (JoinType)(-1), EndType.Polygon));
+        Assert.Equal("miterLimit", Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ClipperOffset(double.NaN)).ParamName);
+        Assert.Equal("arcTolerance", Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ClipperOffset(arcTolerance: double.NaN)).ParamName);
+
+        // nothing was added
+        var solution = new Paths64();
+        offset.Execute(10, solution);
+        Assert.Empty(solution);
+    }
+
+    [Fact]
     public void Refused_distance_leaves_the_solution_and_the_paths_as_they_were()
     {
         var offset = new ClipperOffset();

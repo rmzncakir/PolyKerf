@@ -74,7 +74,11 @@ public static partial class Clipper
         ArgumentNullException.ThrowIfNull(paths);
         Rect64 result = Rect64.Invalid;
 
-        foreach (Path64 path in paths) Geometry.AddToBounds(ref result, path);
+        foreach (Path64 path in paths)
+        {
+            ArgumentNullException.ThrowIfNull(path, nameof(paths));
+            Geometry.AddToBounds(ref result, path);
+        }
 
         return result.left > result.right ? default : result;
     }
@@ -98,7 +102,11 @@ public static partial class Clipper
         ArgumentNullException.ThrowIfNull(paths);
         RectD result = RectD.Invalid;
 
-        foreach (PathD path in paths) Geometry.AddToBounds(ref result, path);
+        foreach (PathD path in paths)
+        {
+            ArgumentNullException.ThrowIfNull(path, nameof(paths));
+            Geometry.AddToBounds(ref result, path);
+        }
 
         return result.left > result.right ? default : result;
     }

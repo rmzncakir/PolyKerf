@@ -76,6 +76,43 @@ public class ClipperInputTests
     }
 
     [Fact]
+    public void Refused_argument_has_the_name_the_caller_gave_it()
+    {
+        PathsD bad = [[new(double.NaN, 0), new(1, 0), new(1, 1)]];
+
+        Assert.Equal("subject", Assert.Throws<ArgumentNullException>(
+            () => Clipper.BooleanOp(ClipType.Union, (PathsD)null!, null, FillRule.NonZero)).ParamName);
+        Assert.Equal("subject", Assert.Throws<ArgumentNullException>(
+            () => Clipper.Union((Paths64)null!, FillRule.NonZero)).ParamName);
+        Assert.Equal("clip", Assert.Throws<ArgumentOutOfRangeException>(
+            () => Clipper.Intersect([Square], bad, FillRule.NonZero)).ParamName);
+        Assert.Equal("paths", Assert.Throws<ArgumentOutOfRangeException>(() => new ClipperD().AddClip(bad)).ParamName);
+    }
+
+    [Fact]
+    public void Undefined_operation_or_fill_rule_is_refused()
+    {
+        var solution = new Paths64();
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new Clipper64().Execute((ClipType)5, FillRule.NonZero, solution));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new Clipper64().Execute(ClipType.Union, (FillRule)4, solution));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ClipperD().Execute(ClipType.Union, (FillRule)(-1), new PathsD()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Clipper.Union([Square], (FillRule)7));
+    }
+
+    [Fact]
+    public void Union_of_one_set_keeps_the_decimals_asked_for()
+    {
+        PathsD square = [[new(0, 0), new(1.2345, 0), new(1.2345, 1.2345), new(0, 1.2345)]];
+
+        Assert.Equal(new RectD(0, 0, 1.2345, 1.2345), Clipper.GetBounds(Clipper.Union(square, FillRule.NonZero, 4)));
+        Assert.Equal(new RectD(0, 0, 1.23, 1.23), Clipper.GetBounds(Clipper.Union(square, FillRule.NonZero)));
+    }
+
+    [Fact]
     public void Paths_without_an_area_add_nothing()
     {
         PathsD empty =

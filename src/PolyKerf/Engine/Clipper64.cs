@@ -19,12 +19,17 @@ public sealed class Clipper64 : ClipperBase
     /// <summary>Adds polygons to operate on.</summary>
     /// <param name="paths">The polygons to add. They are copied.</param>
     /// <exception cref="ArgumentOutOfRangeException">A coordinate is too large. Nothing has been added.</exception>
-    public void AddSubject(Paths64 paths) => AddPaths(paths, PathType.Subject, false, nameof(paths));
+    public void AddSubject(Paths64 paths) => AddSubject(paths, nameof(paths));
+
+    internal void AddSubject(Paths64 paths, string parameterName) =>
+        AddPaths(paths, PathType.Subject, false, parameterName);
 
     /// <summary>Adds polygons to operate with: those to intersect with, to unite with or to subtract.</summary>
     /// <param name="paths">The polygons to add. They are copied.</param>
     /// <exception cref="ArgumentOutOfRangeException">A coordinate is too large. Nothing has been added.</exception>
-    public void AddClip(Paths64 paths) => AddPaths(paths, PathType.Clip, false, nameof(paths));
+    public void AddClip(Paths64 paths) => AddClip(paths, nameof(paths));
+
+    internal void AddClip(Paths64 paths, string parameterName) => AddPaths(paths, PathType.Clip, false, parameterName);
 
     internal void AddOpenSubject(Paths64 paths) => AddPaths(paths, PathType.Subject, true, nameof(paths));
 
@@ -34,11 +39,14 @@ public sealed class Clipper64 : ClipperBase
     /// <param name="solutionClosed">Receives the result in place of its current content. Outer polygons have a
     /// positive area and holes a negative one.</param>
     /// <returns>Whether the operation succeeded. If not, the result is empty.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The operation or the fill rule isn't one of the defined
+    /// values.</exception>
     public bool Execute(ClipType clipType, FillRule fillRule, Paths64 solutionClosed) =>
         Execute(clipType, fillRule, solutionClosed, []);
 
     internal bool Execute(ClipType clipType, FillRule fillRule, Paths64 solutionClosed, Paths64 solutionOpen)
     {
+        CheckOperation(clipType, fillRule);
         ArgumentNullException.ThrowIfNull(solutionClosed);
         solutionClosed.Clear();
         solutionOpen.Clear();
@@ -57,6 +65,7 @@ public sealed class Clipper64 : ClipperBase
 
     internal bool Execute(ClipType clipType, FillRule fillRule, PolyTree64 polytree, Paths64 solutionOpen)
     {
+        CheckOperation(clipType, fillRule);
         polytree.Clear();
         solutionOpen.Clear();
 

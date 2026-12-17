@@ -101,6 +101,25 @@ public class PathFunctionTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Rectangle_with_a_side_that_is_not_a_number_equals_itself()
+    {
+        RectD bounds = Clipper.GetBounds(new PathD { new(1, 2), new(double.NaN, 3) });
+
+        Assert.True(bounds.Equals(bounds));
+        Assert.Contains(bounds, new HashSet<RectD> { bounds });
+        Assert.False(bounds == Clipper.GetBounds(new PathD { new(1, 2), new(double.NaN, 3) }));
+    }
+
+    [Fact]
+    public void Point_is_rounded_from_numbers_only()
+    {
+        Assert.Equal(new Point64(2, -2), new Point64(1.5, -1.5));
+        Assert.Equal("y", Assert.Throws<ArgumentOutOfRangeException>(() => new Point64(1.5, double.NaN)).ParamName);
+        Assert.Equal("point", Assert.Throws<ArgumentOutOfRangeException>(
+            () => new Point64(new PointD(double.NaN, 0))).ParamName);
+    }
+
+    [Fact]
     public void Moving_returns_a_copy()
     {
         Path64 path = [new(1, 2), new(3, 4)];
@@ -170,6 +189,8 @@ public class PathFunctionTests(ITestOutputHelper output)
         Assert.Throws<ArgumentNullException>(() => Clipper.RamerDouglasPeucker((PathD)null!, 1));
         Assert.Throws<ArgumentNullException>(() => Clipper.Area((PathD)null!));
         Assert.Throws<ArgumentNullException>(() => Clipper.GetBounds((PathsD)null!));
+        Assert.Throws<ArgumentNullException>(() => Clipper.GetBounds(new PathsD { null! }));
+        Assert.Throws<ArgumentNullException>(() => Clipper.GetBounds(new Paths64 { new Path64(), null! }));
         Assert.Throws<ArgumentNullException>(() => Clipper.TranslatePath((Path64)null!, 1, 1));
     }
 

@@ -12,7 +12,7 @@ Results match those of Clipper2's C++ version 3.0 point for point, as far as the
 
 ### Bad input
 
-A coordinate or a distance that isn't a number, or is too large, throws an `ArgumentOutOfRangeException`. Coordinates, multiplied by 10 to the power of the kept decimals, can go up to 2^61 - 1, and so can the results of `InflatePaths` and `Minkowski`. If the engine fails, the functions of `Clipper` and `Minkowski` and `ClipperOffset.Execute` throw a `ClippingException`. `RamerDouglasPeucker` refuses a negative distance. Clipper2 gives an empty or wrong result in these cases.
+A coordinate or a distance that isn't a number, or is too large, throws an `ArgumentOutOfRangeException`, and so does a value outside its enum, such as `(JoinType)7`. That includes `new Point64(double, double)`, which turned a coordinate that isn't a number into 0. Coordinates, multiplied by 10 to the power of the kept decimals, can go up to 2^61 - 1, and so can the results of `InflatePaths` and `Minkowski`. If the engine fails, the functions of `Clipper` and `Minkowski` and `ClipperOffset.Execute` throw a `ClippingException`. `RamerDouglasPeucker` refuses a negative distance. Clipper2 gives an empty or wrong result in these cases.
 
 ### Triangulation
 
@@ -35,7 +35,7 @@ Where two edges run on from the same point, the original can fill a narrow gap t
 - The groups of an offset may be wound different ways, and each grows on its own outer side, as in the C++ version. Clipper2's former C# version can lose a group wound the other way: grow the square from 0,0 to 1000,1000 and, as a second group, the clockwise square from 2000,0 to 2100,100 by 10, and it returns only the large square.
 - `RamerDouglasPeucker` leaves out the point before a repeated one, as the original does, so a closed path shouldn't repeat its first point at the end.
 
-Not ported: open paths in clipping, `PolyTree` results, Z coordinates, `RectClip`, and the delta callback of offsets.
+Not ported: open paths in clipping, `PolyTree` results, Z coordinates, `RectClip`, the delta callback of offsets, and the small helpers besides `Area`, `GetBounds`, `TranslatePath(s)` and `RamerDouglasPeucker`, such as `PointInPolygon`, `SimplifyPaths` and `Ellipse`.
 
 ## Tests
 

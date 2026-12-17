@@ -55,14 +55,15 @@ public sealed partial class ClipperOffset
     public ClipperOffset(double miterLimit = 2.0, double arcTolerance = 0.0, bool preserveCollinear = false,
         bool reverseSolution = false)
     {
-        MiterLimit = miterLimit;
-        ArcTolerance = arcTolerance;
+        _miterLimit = CheckNumber(miterLimit, nameof(miterLimit));
+        _arcTolerance = CheckNumber(arcTolerance, nameof(arcTolerance));
         PreserveCollinear = preserveCollinear;
         ReverseSolution = reverseSolution;
     }
 
     /// <summary>How far a <see cref="JoinType.Miter"/> corner may reach from the original one, as a multiple of the offset
-    /// distance. Sharper corners are cut off. Values up to 1 cut off every corner sharper than a right angle.</summary>
+    /// distance. Sharper corners are cut off, and with a value of 1 or less all but nearly straight ones are. A right
+    /// angle needs a value above the square root of 2.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value isn't a number.</exception>
     public double MiterLimit
     {
@@ -91,7 +92,8 @@ public sealed partial class ClipperOffset
     /// <param name="joinType">The shape of its corners. A path of a single point becomes a circle with
     /// <see cref="JoinType.Round"/> and a square with the others.</param>
     /// <param name="endType">Whether it's closed, and if not, the shape of its ends.</param>
-    /// <exception cref="ArgumentOutOfRangeException">A coordinate is too large. Nothing has been added.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A coordinate is too large, or a type isn't one of the defined
+    /// values. Nothing has been added.</exception>
     public void AddPath(Path64 path, JoinType joinType, EndType endType)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -103,7 +105,8 @@ public sealed partial class ClipperOffset
     /// <param name="joinType">The shape of their corners. A path of a single point becomes a circle with
     /// <see cref="JoinType.Round"/> and a square with the others.</param>
     /// <param name="endType">Whether they are closed, and if not, the shape of their ends.</param>
-    /// <exception cref="ArgumentOutOfRangeException">A coordinate is too large. Nothing has been added.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A coordinate is too large, or a type isn't one of the defined
+    /// values. Nothing has been added.</exception>
     public void AddPaths(Paths64 paths, JoinType joinType, EndType endType)
     {
         ArgumentNullException.ThrowIfNull(paths);
@@ -119,7 +122,8 @@ public sealed partial class ClipperOffset
 
     /// <summary>Offsets the added paths. They are kept, so another offset can follow.</summary>
     /// <param name="delta">The offset distance. Polygons grow when it's positive and shrink when it's negative. Lines get
-    /// twice this width, whatever its sign. A distance under 0.5 only merges the polygons.</param>
+    /// twice this width, whatever its sign. A distance under 0.5 only merges the polygons, and leaves nothing of
+    /// lines.</param>
     /// <param name="solution">Receives the result in place of its current content. Outer polygons have a positive area and
     /// holes a negative one.</param>
     /// <exception cref="ArgumentOutOfRangeException">The distance isn't a number, or takes the result beyond the largest
@@ -167,6 +171,14 @@ public sealed partial class ClipperOffset
 
     private void AddGroup(Paths64 paths, JoinType joinType, EndType endType, string parameterName)
     {
+        if ((uint)joinType > (uint)JoinType.Miter)
+            throw new ArgumentOutOfRangeException(nameof(joinType), joinType,
+                "The join type isn't one of the defined values.");
+
+        if ((uint)endType > (uint)EndType.Round)
+            throw new ArgumentOutOfRangeException(nameof(endType), endType,
+                "The end type isn't one of the defined values.");
+
         if (paths.Count > 0) _groups.Add(new OffsetGroup(paths, joinType, endType, parameterName));
     }
 

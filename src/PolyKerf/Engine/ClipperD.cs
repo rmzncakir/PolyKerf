@@ -29,15 +29,19 @@ public sealed class ClipperD : ClipperBase
     /// <param name="paths">The polygons to add. They are copied.</param>
     /// <exception cref="ArgumentOutOfRangeException">A coordinate isn't a number or is too large. Nothing has been
     /// added.</exception>
-    public void AddSubject(PathsD paths) => Add(paths, PathType.Subject, false);
+    public void AddSubject(PathsD paths) => AddSubject(paths, nameof(paths));
+
+    internal void AddSubject(PathsD paths, string parameterName) => Add(paths, PathType.Subject, false, parameterName);
 
     /// <summary>Adds polygons to operate with: those to intersect with, to unite with or to subtract.</summary>
     /// <param name="paths">The polygons to add. They are copied.</param>
     /// <exception cref="ArgumentOutOfRangeException">A coordinate isn't a number or is too large. Nothing has been
     /// added.</exception>
-    public void AddClip(PathsD paths) => Add(paths, PathType.Clip, false);
+    public void AddClip(PathsD paths) => AddClip(paths, nameof(paths));
 
-    internal void AddOpenSubject(PathsD paths) => Add(paths, PathType.Subject, true);
+    internal void AddClip(PathsD paths, string parameterName) => Add(paths, PathType.Clip, false, parameterName);
+
+    internal void AddOpenSubject(PathsD paths) => Add(paths, PathType.Subject, true, nameof(paths));
 
     /// <summary>Runs an operation. The added paths are kept, so another one can follow.</summary>
     /// <param name="clipType">The operation.</param>
@@ -45,11 +49,14 @@ public sealed class ClipperD : ClipperBase
     /// <param name="solutionClosed">Receives the result in place of its current content. Outer polygons have a
     /// positive area and holes a negative one.</param>
     /// <returns>Whether the operation succeeded. If not, the result is empty.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The operation or the fill rule isn't one of the defined
+    /// values.</exception>
     public bool Execute(ClipType clipType, FillRule fillRule, PathsD solutionClosed) =>
         Execute(clipType, fillRule, solutionClosed, []);
 
     internal bool Execute(ClipType clipType, FillRule fillRule, PathsD solutionClosed, PathsD solutionOpen)
     {
+        CheckOperation(clipType, fillRule);
         ArgumentNullException.ThrowIfNull(solutionClosed);
         solutionClosed.Clear();
         solutionOpen.Clear();
@@ -72,6 +79,7 @@ public sealed class ClipperD : ClipperBase
 
     internal bool Execute(ClipType clipType, FillRule fillRule, PolyTreeD polytree, PathsD solutionOpen)
     {
+        CheckOperation(clipType, fillRule);
         polytree.Reset(_scale);
         solutionOpen.Clear();
         var open = new Paths64();
@@ -89,8 +97,11 @@ public sealed class ClipperD : ClipperBase
         return _succeeded;
     }
 
-    private void Add(PathsD paths, PathType polyType, bool isOpen) =>
-        AddPaths(_scale.ToPaths64(paths, nameof(paths)), polyType, isOpen, nameof(paths));
+    private void Add(PathsD paths, PathType polyType, bool isOpen, string parameterName)
+    {
+        ArgumentNullException.ThrowIfNull(paths, parameterName);
+        AddPaths(_scale.ToPaths64(paths, parameterName), polyType, isOpen, parameterName);
+    }
 
     private void Unscale(Paths64 from, PathsD to)
     {

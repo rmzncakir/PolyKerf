@@ -82,9 +82,11 @@ internal static class TriangleCover
         // beside an edge, where a mistake is most likely
         IEnumerable<Point64> besides = edges.Select(e =>
         {
-            double at = random.NextDouble(), dx = (double)e.B.X - e.A.X, dy = (double)e.B.Y - e.A.Y, length = Math.Sqrt((dx * dx) + (dy * dy));
+            // the differences are exact as longs, while far from the origin two ends can be the same double
+            double at = random.NextDouble(), dx = e.B.X - e.A.X, dy = e.B.Y - e.A.Y, length = Math.Sqrt((dx * dx) + (dy * dy));
             double away = (distance + 1 + (random.NextDouble() * 4)) * (random.Next(2) == 0 ? -1 : 1);
-            return new Point64(Math.Round(e.A.X + (at * dx) - (away * dy / length)), Math.Round(e.A.Y + (at * dy) + (away * dx / length)));
+            return new Point64(e.A.X + (long)Math.Round((at * dx) - (away * dy / length)),
+                e.A.Y + (long)Math.Round((at * dy) + (away * dx / length)));
         });
 
         foreach (Point64 pt in middles.Concat(besides).ToArray())

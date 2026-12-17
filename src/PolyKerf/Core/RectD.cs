@@ -67,10 +67,11 @@ public struct RectD(double left, double top, double right, double bottom) : IEqu
     public static bool operator !=(RectD a, RectD b) => !(a == b);
 
     /// <inheritdoc/>
-    public readonly bool Equals(RectD other) => this == other;
+    public readonly bool Equals(RectD other) =>
+        left.Equals(other.left) && top.Equals(other.top) && right.Equals(other.right) && bottom.Equals(other.bottom);
 
     /// <inheritdoc/>
-    public override readonly bool Equals(object? obj) => obj is RectD other && this == other;
+    public override readonly bool Equals(object? obj) => obj is RectD other && Equals(other);
 
     /// <inheritdoc/>
     public override readonly int GetHashCode() => HashCode.Combine(left, top, right, bottom);

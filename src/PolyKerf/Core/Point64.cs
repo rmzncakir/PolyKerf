@@ -25,14 +25,15 @@ public struct Point64(long x, long y) : IEquatable<Point64>
     /// <summary>Creates a point from floating point coordinates, rounding halves away from zero.</summary>
     /// <param name="x">The horizontal coordinate.</param>
     /// <param name="y">The vertical coordinate.</param>
-    public Point64(double x, double y)
-        : this((long)Math.Round(x, MidpointRounding.AwayFromZero), (long)Math.Round(y, MidpointRounding.AwayFromZero))
+    /// <exception cref="ArgumentOutOfRangeException">A coordinate isn't a number.</exception>
+    public Point64(double x, double y) : this(Round(x, nameof(x)), Round(y, nameof(y)))
     {
     }
 
     /// <summary>Creates a point from a floating point one, rounding halves away from zero.</summary>
     /// <param name="point">The point to round.</param>
-    public Point64(PointD point) : this(point.x, point.y)
+    /// <exception cref="ArgumentOutOfRangeException">A coordinate isn't a number.</exception>
+    public Point64(PointD point) : this(Round(point.x, nameof(point)), Round(point.y, nameof(point)))
     {
     }
 
@@ -59,4 +60,9 @@ public struct Point64(long x, long y) : IEquatable<Point64>
 
     /// <summary>Returns the coordinates as <c>x,y</c>, the same in every culture.</summary>
     public override readonly string ToString() => FormattableString.Invariant($"{X},{Y}");
+
+    // a cast would turn NaN into 0; a value too large for a long becomes the nearest one, which no operation accepts
+    private static long Round(double value, string parameterName) => !double.IsNaN(value)
+        ? (long)Math.Round(value, MidpointRounding.AwayFromZero)
+        : throw new ArgumentOutOfRangeException(parameterName, value, "The coordinate isn't a number.");
 }

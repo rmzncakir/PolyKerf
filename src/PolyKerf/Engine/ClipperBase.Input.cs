@@ -105,6 +105,17 @@ public abstract partial class ClipperBase
         _succeeded = true;
     }
 
+    private protected static void CheckOperation(ClipType clipType, FillRule fillRule)
+    {
+        if ((uint)clipType > (uint)ClipType.Xor)
+            throw new ArgumentOutOfRangeException(nameof(clipType), clipType,
+                "The operation isn't one of the defined values.");
+
+        if ((uint)fillRule > (uint)FillRule.Negative)
+            throw new ArgumentOutOfRangeException(nameof(fillRule), fillRule,
+                "The fill rule isn't one of the defined values.");
+    }
+
     private protected void AddPaths(Paths64 paths, PathType polyType, bool isOpen, string parameterName)
     {
         ArgumentNullException.ThrowIfNull(paths, parameterName);
