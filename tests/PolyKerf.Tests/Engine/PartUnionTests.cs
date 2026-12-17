@@ -60,17 +60,18 @@ public class PartUnionTests(ITestOutputHelper output)
     [Fact]
     public void Comparison_by_faces_finds_errors()
     {
-        // two of the inputs that the original fills a hole of, too
+        // two inputs that the original fills a hole of
         foreach (long number in new[] { 187485L, 8859L })
         {
             ClipInput input = RandomInput.Scale(RandomInput.CreateOnGrid(number), 10_000);
-            (double missing, double extra, _) = FaceArea.Compare(input, Solve(input), MinRadius);
+            Assert.True(FaceArea.Compare(input, Solve(input), MinRadius) is (0, 0, _));
 
-            Assert.Equal(0, missing);
-            Assert.True(extra > 0);
+            if (!CppClipper.IsAvailable) continue;
+
+            Assert.True(FaceArea.Compare(input, ResultCheck.GetPaths(CppClipper.Run(input).Closed), MinRadius) is (0, > 0, _));
         }
 
-        // and a result without its holes, then one without anything
+        // a result without its holes, then one without anything
         ClipInput union = Enumerable.Range(0, 100).Select(n => PartPair.Create(n)).First(i => Solve(i).Count > 1);
         Assert.True(FaceArea.Compare(union, Solve(union).Where(p => Geometry.Area(ClipInput.ToPaths64([p])) > 0).ToList(), MinRadius) is (0, > 0, _));
         Assert.True(FaceArea.Compare(union, [], MinRadius) is (> 0, 0, _));

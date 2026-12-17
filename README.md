@@ -8,7 +8,7 @@ PolyKerf is a C# port of [Clipper2](https://github.com/PolyClipping/Clipper2), w
 
 ## Differences from Clipper2
 
-Except for triangulation, results match those of Clipper2's C++ version 3.0 point for point, as far as the [tests](#tests) reach. The names are close to those of its former C# version. These things differ:
+Results match those of Clipper2's C++ version 3.0 point for point, as far as the [tests](#tests) reach, except for triangulation and one corrected error. The names are close to those of its former C# version. These things differ:
 
 **Bad input is refused instead of giving an empty or wrong result**
 
@@ -25,6 +25,11 @@ Clipper2 3.0 has none. That of version 2.0 reported success but covered the wron
 - Anything deeper gives `PathsIntersect` and no triangles. Call `Union` on the paths first, or once more if they already come from one. That was needed for 2 of 400,000 random unions, and one more `Union` was enough for both.
 - Coordinates beyond about 2^58, multiplied by 10 to the power of the kept decimals, are the exception: there the result of `Union` itself can have edges that cross much deeper, as in the original, and `Triangulate` refuses them.
 
+**Triangles that touch an edge at a corner aren't lost**
+
+- The original can fill a triangular hole, or drop a triangular island, that touches the edge around it at a corner, if an edge of the input goes through it. That happened to 172 of 10,000,000 random inputs of crossing polygons with 4 decimals. In a small example the area became 406 instead of 351. PolyKerf keeps such a triangle if more of it is right with it than without it.
+- With more than 50 edges through the triangle it does the same as the original.
+
 **Other behaviour**
 
 - Coordinates come back from their decimals by division, so a point that has no more than the kept decimals comes back unchanged.
@@ -37,14 +42,13 @@ Clipper2 3.0 has none. That of version 2.0 reported success but covered the wron
 
 **Kept on purpose**
 
-- In rare cases a triangular hole that touches the edge of a polygon at a corner is filled, as in the original. This happened in 5 of 200,000 random inputs of crossing polygons.
 - `RamerDouglasPeucker` leaves out the point before a repeated one, so a closed path shouldn't repeat its first point at the end.
 
 ## Tests
 
 `dotnet test` runs everything. The test inputs in `tests/data` come from Clipper2. Three more checks use random input:
 
-- The results of clipping, offsetting and the other path functions must match those of the original C++ version point for point. This needs the [C++ reference build](tests/oracle/README.md) and is skipped without it.
+- The results of clipping, offsetting and the other path functions must match those of the original C++ version point for point. Where clipping gives something else, a count with exact integers must show that PolyKerf is right there and the original isn't. This needs the [C++ reference build](tests/oracle/README.md) and is skipped without it.
 - Triangles must cover their polygons exactly once. This is proved with integers only, without using the triangulation's own check.
 - Areas must match a separate calculation made with [NetTopologySuite](https://github.com/NetTopologySuite/NetTopologySuite) (BSD-3-Clause), which only the tests depend on.
 

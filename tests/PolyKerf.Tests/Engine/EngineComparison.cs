@@ -7,12 +7,33 @@ using PolyKerf.Tests.Oracle;
 namespace PolyKerf.Tests.Engine;
 
 /// <summary>Runs the same input through PolyKerf and the C++ original. The results must match point for point, in the
-/// same order.</summary>
+/// same order, except where PolyKerf corrects the original.</summary>
 internal static class EngineComparison
 {
-    /// <summary>Returns null when the engines agree, and otherwise what differs.</summary>
-    public static string? FindDifference(ClipInput input) =>
-        Compare("paths", Run(input), CppClipper.Run(input)) ?? Compare("tree", RunTree(input), CppClipper.RunTree(input));
+    /// <summary>Returns null when the engines agree or PolyKerf is right where they don't, and otherwise what differs.</summary>
+    /// <param name="input">The input.</param>
+    /// <param name="onCorrected">Called when PolyKerf is right and the original wrong.</param>
+    public static string? FindDifference(ClipInput input, Action onCorrected)
+    {
+        (long[] Closed, long[] Open) ours = Run(input), cpp = CppClipper.Run(input);
+        (long[] Closed, long[] Open) ourTree = RunTree(input), cppTree = CppClipper.RunTree(input);
+
+        if (Compare("paths", ours, cpp) is { } difference && !IsCorrected(input, ours, cpp)) return difference;
+
+        if (Compare("tree", ourTree, cppTree) is { } treeDifference &&
+            !(IsCorrected(input, ourTree, cppTree) && ResultCheck.CountMisplaced(ourTree.Closed, input.ReverseSolution) <=
+                ResultCheck.CountMisplaced(cppTree.Closed, input.ReverseSolution)))
+        {
+            return treeDifference;
+        }
+
+        if (!ours.Closed.AsSpan().SequenceEqual(cpp.Closed)) onCorrected();
+
+        return null;
+    }
+
+    private static bool IsCorrected(ClipInput input, (long[] Closed, long[] Open) ours, (long[] Closed, long[] Open) cpp) =>
+        ours.Open.AsSpan().SequenceEqual(cpp.Open) && ResultCheck.Compare(input, ours.Closed, cpp.Closed) > 0;
 
     public static (long[] Closed, long[] Open) Run(ClipInput input)
     {

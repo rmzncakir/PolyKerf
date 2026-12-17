@@ -23,6 +23,9 @@ public abstract partial class ClipperBase
     // is left out, its winding at Q too, since the loop claims only the region around it. A PolyTree may already have
     // nested such a ring under the rest of the ring instead of under the loop, so there it still counts.
     //
+    // Unlike the original, an edge that leaves more beyond it doesn't rule the loop out, since the answer can be the same on
+    // both sides. Then keeping the loop has to make more of it right than wrong.
+    //
     // With mayWait, waitsFor is the unjudged twist around the loop, if there is one. The answer is then false for now.
     private bool IsTwistARegion(OutRec twist, bool mayWait, out OutRec? waitsFor)
     {
@@ -41,6 +44,7 @@ public abstract partial class ClipperBase
 
         var nearEdges = new List<(Point64 A, Point64 B)>();
         int subjWind = 0, clipWind = 0;
+        bool isCut = false;
 
         foreach (LocalMinima lm in _minimaList)
         {
@@ -63,7 +67,13 @@ public abstract partial class ClipperBase
 
                 bool isLocal = loop.IsLocal(u0) && loop.IsLocal(u1);
 
-                if (loop.IsEnteredBy(u0, u1) && (!isLocal || !loop.CutIsNear(u0, u1, u0, u1))) return false;
+                if (loop.IsEnteredBy(u0, u1) && (!isLocal || !loop.CutIsNear(u0, u1, u0, u1)))
+                {
+                    if (!isLocal) return false;
+
+                    isCut = true;
+                }
+
                 if (isLocal) nearEdges.Add((u0, u1));
             } while ((v.Flags & VertexFlags.LocalMin) == 0);
         }
@@ -118,17 +128,97 @@ public abstract partial class ClipperBase
             return false;
         }
 
+        return isCut
+            ? IsBetterKept(loop, loopWind, outrec, outrec is null ? otherWind : restWind + otherWind)
+            : IsFilledAt(subjWind, clipWind) == restWind < 0;
+    }
+
+    // Whether more of the loop is right with it than without it. The input's edges and those of the rest of the ring cut it
+    // into pieces, and each is the one or the other.
+    private bool IsBetterKept(TwistLoop loop, int loopWind, OutRec? outrec, int windWithout)
+    {
+        var cuts = new List<TwistLoop.Cut>();
+        var seen = new HashSet<Vertex>();
+        int subjWind = 0, clipWind = 0;
+
+        foreach (LocalMinima lm in _minimaList)
+        {
+            // each path once, and those wholly inside the loop not at all, as above
+            if (lm.IsOpen || seen.Contains(lm.Vertex) || IsDeepPath(loop, lm.Vertex, seen)) continue;
+
+            bool isClip = lm.PolyType == PathType.Clip;
+            ref int wind = ref isClip ? ref clipWind : ref subjWind;
+            Vertex v = lm.Vertex;
+
+            do
+            {
+                if (!loop.AddEdgeWinding(v.Pt, v.Next.Pt, ref wind)) return false;
+                if (loop.IsEnteredBy(v.Pt, v.Next.Pt))
+                    cuts.Add(new TwistLoop.Cut(v.Pt, v.Next.Pt, isClip ? TwistLoop.CutKind.Clip : TwistLoop.CutKind.Subject));
+
+                v = v.Next;
+            } while (v != lm.Vertex);
+        }
+
+        if (outrec is not null)
+        {
+            OutPt op = outrec.Pts!;
+
+            do
+            {
+                if (loop.IsEnteredBy(op.Pt, op.Next.Pt)) cuts.Add(new TwistLoop.Cut(op.Pt, op.Next.Pt, TwistLoop.CutKind.Ring));
+
+                op = op.Next;
+            } while (op != outrec.Pts);
+        }
+
+        if (cuts.Count > TwistLoop.MaxCuts) return false;
+
+        double gain = 0, area = 0;
+
+        foreach (TwistLoop.Piece piece in loop.GetPieces(cuts))
+        {
+            area += piece.Area;
+            int expected = IsFilledAt(subjWind + piece.SubjChange, clipWind + piece.ClipChange) ? 1 : 0;
+            int without = windWithout + piece.RingChange;
+
+            if (without + loopWind == expected) gain += piece.Area;
+            else if (without == expected) gain -= piece.Area;
+        }
+
+        // an equal share is left as the original leaves it, whatever rounding makes of it
+        return gain > 1e-6 * area;
+    }
+
+    // whether a path lies wholly inside the loop, not near its sides. Adds its local minima to those seen.
+    private static bool IsDeepPath(TwistLoop loop, Vertex start, HashSet<Vertex> seen)
+    {
+        bool isDeep = true;
+        Vertex v = start;
+
+        do
+        {
+            isDeep = isDeep && loop.IsDeep(v.Pt);
+
+            if ((v.Flags & VertexFlags.LocalMin) != 0) seen.Add(v);
+
+            v = v.Next;
+        } while (v != start);
+
+        return isDeep;
+    }
+
+    private bool IsFilledAt(int subjWind, int clipWind)
+    {
         bool subj = IsFilledWinding(subjWind);
         bool clip = IsFilledWinding(clipWind);
-        bool isFilled = _clipType switch
+        return _clipType switch
         {
             ClipType.Intersection => subj && clip,
             ClipType.Union => subj || clip,
             ClipType.Difference => subj && !clip,
             _ => subj != clip,
         };
-
-        return isFilled == restWind < 0;
     }
 
     private bool IsFilledWinding(int wind) => _fillRule switch

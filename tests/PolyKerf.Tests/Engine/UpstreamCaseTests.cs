@@ -44,10 +44,10 @@ public class UpstreamCaseTests(ITestOutputHelper output)
     [InlineData("CppTests.txt")]
     [InlineData("PolytreeHoleOwner.txt")]
     [InlineData("PolytreeHoleOwner2.txt")]
-    public void Every_case_gives_the_same_points_as_the_original(string fileName)
+    public void Every_case_gives_the_same_points_as_the_original_or_better_ones(string fileName)
     {
         Assert.SkipUnless(CppClipper.IsAvailable, CppClipper.SkipReason);
-        int compared = 0, outOfRange = 0;
+        int compared = 0, outOfRange = 0, corrected = 0;
 
         foreach (ClipCase test in ClipFile.Load(fileName))
         {
@@ -64,14 +64,14 @@ public class UpstreamCaseTests(ITestOutputHelper output)
             foreach (bool collinear in (bool[])[true, false])
             {
                 ClipInput input = source with { Operation = operation, FillRule = fillRule, PreserveCollinear = collinear };
-                string? difference = EngineComparison.FindDifference(input);
+                string? difference = EngineComparison.FindDifference(input, () => corrected++);
                 Assert.True(difference is null, $"{fileName} {test.Number}, {operation} {fillRule}: {difference}");
                 compared++;
             }
         }
 
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"{fileName}: {compared} inputs compared with C++, {outOfRange} cases out of range."));
+            $"{fileName}: {compared} inputs compared with C++, {corrected} corrected, {outOfRange} cases out of range."));
         Assert.NotEqual(0, compared);
     }
 

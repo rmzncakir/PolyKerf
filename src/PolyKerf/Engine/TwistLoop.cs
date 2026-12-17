@@ -8,6 +8,7 @@
 *******************************************************************************/
 
 using System;
+using System.Collections.Generic;
 
 namespace PolyKerf;
 
@@ -16,6 +17,10 @@ internal sealed class TwistLoop
 {
     /// <summary>A point nearer than this to an input edge may lie on either side of the rounded output's boundary.</summary>
     public const double NearDist = 0.7;
+
+    /// <summary>The work of <see cref="GetPieces"/> grows with the cube of the number of cuts. Random input seldom has more
+    /// than ten.</summary>
+    public const int MaxCuts = 50;
 
     // relative to the first corner, doubles below this give distances to within a thousandth of a unit
     private const long LocalLimit = 1L << 40;
@@ -141,6 +146,104 @@ internal sealed class TwistLoop
 
         return true;
     }
+
+    /// <summary>What the winding belongs to that changes across a cut: the subjects, the clips, or the rest of the loop's
+    /// ring.</summary>
+    public enum CutKind
+    {
+        Subject,
+        Clip,
+        Ring,
+    }
+
+    /// <summary>An edge that enters the loop.</summary>
+    public readonly record struct Cut(Point64 A, Point64 B, CutKind Kind);
+
+    /// <summary>A part of the loop that no cut goes through, and how much the windings there differ from those at Q.</summary>
+    public readonly record struct Piece(double Area, int SubjChange, int ClipChange, int RingChange);
+
+    /// <summary>Cuts the loop into pieces. All ends of the cuts have to be local.</summary>
+    public List<Piece> GetPieces(List<Cut> cuts)
+    {
+        List<List<PointD>> shapes = [[ToLocal(_corners[0]), ToLocal(_corners[1]), ToLocal(_corners[2])]];
+
+        // Cutting along the whole line, even if the edge ends inside the loop, gives convex pieces.
+        foreach (Cut cut in cuts)
+        {
+            var next = new List<List<PointD>>();
+
+            foreach (List<PointD> shape in shapes) CutShape(shape, ToLocal(cut.A), ToLocal(cut.B), next);
+
+            shapes = next;
+        }
+
+        var pieces = new List<Piece>(shapes.Count);
+
+        foreach (List<PointD> shape in shapes) pieces.Add(GetPiece(shape, cuts));
+
+        return pieces;
+    }
+
+    private static void CutShape(List<PointD> shape, PointD a, PointD b, List<List<PointD>> result)
+    {
+        var left = new List<PointD>();
+        var right = new List<PointD>();
+
+        for (int i = 0; i < shape.Count; i++)
+        {
+            PointD p = shape[i], q = shape[(i + 1) % shape.Count];
+            double sideP = Cross(a, b, p), sideQ = Cross(a, b, q);
+
+            if (sideP >= 0) left.Add(p);
+            if (sideP <= 0) right.Add(p);
+            if (sideP > 0 == sideQ > 0 || sideP == 0 || sideQ == 0) continue;
+
+            double t = sideP / (sideP - sideQ);
+            var pt = new PointD(p.x + (t * (q.x - p.x)), p.y + (t * (q.y - p.y)));
+            left.Add(pt);
+            right.Add(pt);
+        }
+
+        if (left.Count > 2) result.Add(left);
+        if (right.Count > 2) result.Add(right);
+    }
+
+    // The way from Q to the piece's middle stays inside the loop, so only edges that enter the loop can cross it. Rounding
+    // matters only for pieces that are too thin to count.
+    private Piece GetPiece(List<PointD> shape, List<Cut> cuts)
+    {
+        double twiceArea = 0, x = 0, y = 0;
+
+        for (int i = 0; i < shape.Count; i++)
+        {
+            x += shape[i].x;
+            y += shape[i].y;
+
+            if (i > 1) twiceArea += Cross(shape[0], shape[i - 1], shape[i]);
+        }
+
+        var middle = new PointD(x / shape.Count, y / shape.Count);
+        var q = new PointD((Q.X - (2 * _corners[0].X)) / 2.0, (Q.Y - (2 * _corners[0].Y)) / 2.0);
+        Span<int> changes = [0, 0, 0];
+
+        foreach (Cut cut in cuts)
+        {
+            PointD a = ToLocal(cut.A), b = ToLocal(cut.B);
+            int side = Geometry.CrossProductSign(Doubled(cut.A), Doubled(cut.B), Q);
+
+            if (Cross(a, b, middle) * side < 0 && Cross(q, middle, a) > 0 != Cross(q, middle, b) > 0)
+                changes[(int)cut.Kind] -= side;
+        }
+
+        return new Piece(Math.Abs(twiceArea) / 2, changes[(int)CutKind.Subject], changes[(int)CutKind.Clip],
+            changes[(int)CutKind.Ring]);
+    }
+
+    private PointD ToLocal(Point64 pt) => new(pt.X - _corners[0].X, pt.Y - _corners[0].Y);
+
+    // twice the area of a triangle, positive if c is to the left of the line from a to b
+    private static double Cross(PointD a, PointD b, PointD c) =>
+        ((b.x - a.x) * (c.y - a.y)) - ((b.y - a.y) * (c.x - a.x));
 
     /// <summary>Whether a point lies inside the loop and at least NearDist from its sides.</summary>
     public bool IsDeep(Point64 pt)
