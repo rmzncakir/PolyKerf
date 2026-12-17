@@ -325,6 +325,43 @@ public class TriangulateTests
         Assert.All(triangles, triangle => Assert.True(triangle.Contains(new Point64(50, 10)) && triangle.Contains(new Point64(50, -10))));
     }
 
+    /// <summary>The edges are put in by steps through the order they come in, which spreads them out. Given in the order
+    /// that undoes this, the strips come one after the other, and each crosses what was filled in beside the last. That
+    /// takes steps in proportion to the square of the points, beyond a limit in proportion to the points that there used
+    /// to be.</summary>
+    [Fact]
+    public void Edges_in_the_worst_order_still_succeed()
+    {
+        const int strips = 8_000, count = 4 * strips;
+        int step = (int)(count * 0.6180339887498949), at = 0;
+
+        while (Gcd(step, count) != 1) step++;
+
+        // the strip whose edges come first is put in first
+        var turn = new int[strips];
+
+        for (int k = 0; k < count; k++, at = (at + step) % count)
+        {
+            if (at % 4 == 0) turn[at / 4] = k;
+        }
+
+        int[] rank = new int[strips], byTurn = [.. Enumerable.Range(0, strips).OrderBy(i => turn[i])];
+
+        for (int r = 0; r < strips; r++) rank[byTurn[r]] = r;
+
+        Paths64 paths = [.. Enumerable.Range(0, strips).Select(i => new Path64
+            { new(200L * rank[i], 0), new((200L * rank[i]) + 100, 0), new((200L * rank[i]) + 10_000_100, 10_000_000), new((200L * rank[i]) + 10_000_000, 10_000_000) })];
+        var triangles = new Paths64();
+        var triangulator = new Triangulator(useDelaunay: false);
+
+        Assert.Equal(TriangulateResult.Success, triangulator.Execute(paths, triangles));
+        Assert.Equal(2 * strips, triangles.Count);
+        Assert.Equal(1e7 * 100 * strips, Clipper.Area(triangles));
+        Assert.InRange((double)triangulator.Steps / count, 1_000, double.MaxValue);
+
+        static int Gcd(int a, int b) => b == 0 ? a : Gcd(b, a % b);
+    }
+
     /// <summary>Shapes on which simple ways to connect the points, or to put in the edges, take a number of steps that grows
     /// with the square of the number of points.</summary>
     [Theory]

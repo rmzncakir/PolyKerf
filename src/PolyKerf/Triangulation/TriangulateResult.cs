@@ -15,8 +15,8 @@ public enum TriangulateResult
     /// <summary>The triangles cover the polygons.</summary>
     Success,
 
-    /// <summary>The triangulation took too many steps, or didn't pass its own check. No input is known that leads to
-    /// this.</summary>
+    /// <summary>The triangulation took far more steps than it can need, or didn't pass its own check. No input is known
+    /// that leads to this.</summary>
     Fail,
 
     /// <summary>The paths cover no area.</summary>

@@ -23,21 +23,29 @@ internal sealed partial class Triangulator(bool useDelaunay)
     private TriangleMesh _mesh = null!;
     private Point64[] _points = [];
     private long _stepsLeft;
+    private long _checksLeft;
 
     /// <summary>The number of steps taken, for the tests.</summary>
-    internal long Steps => MaxSteps - _stepsLeft + _mesh.Swaps;
+    internal long Steps => MaxSteps - _stepsLeft + MaxChecks - _checksLeft + _mesh.Swaps;
 
     /// <summary>The number of edges that were moved to a point beside them, for the tests.</summary>
     internal int Repairs { get; private set; }
 
-    // far more than any known input needs, so that none can keep it busy for ever
-    private long MaxSteps => 10_000 + (1_000L * _points.Length);
+    // A piece of an edge crosses each edge of the mesh at most once and turns around its ends, which takes fewer than 5
+    // steps for each point. Edges put in against the order they come in can need that many. The limit is more than all of
+    // them together can, so that no valid input reaches it, but none can keep it busy for ever either.
+    private long MaxSteps => 10_000 + (1_000L * _points.Length) + (6L * _points.Length * _segments.Count);
+
+    // The proof that what's left over is thin can take a number of steps that grows with the square of the points. It
+    // gives up sooner, and the paths count as intersecting.
+    private long MaxChecks => 10_000 + (1_000L * _points.Length);
 
     /// <summary>Triangulates the polygons. The solution receives the triangles, if there are any.</summary>
     public TriangulateResult Execute(Paths64 paths, Paths64 solution)
     {
         ReadPaths(paths);
         _stepsLeft = MaxSteps;
+        _checksLeft = MaxChecks;
         _mesh = new TriangleMesh(_points);
 
         if (!_mesh.Build()) return TriangulateResult.NoPolygons;
@@ -129,7 +137,7 @@ internal sealed partial class Triangulator(bool useDelaunay)
     {
         foreach (int h in edges)
         {
-            if (--_stepsLeft < 0) return false;
+            if (--_checksLeft < 0) return false;
 
             PointD from = Subtract(_points[_mesh.Origin(h)], origin), to = Subtract(_points[_mesh.End(h)], origin);
 
