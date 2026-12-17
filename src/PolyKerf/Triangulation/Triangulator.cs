@@ -33,8 +33,7 @@ internal sealed partial class Triangulator(bool useDelaunay)
     // far more than any known input needs, so that none can keep it busy for ever
     private long MaxSteps => 10_000 + (1_000L * _points.Length);
 
-    /// <param name="paths">The polygons.</param>
-    /// <param name="solution">Receives the triangles, if there are any.</param>
+    /// <summary>Triangulates the polygons. The solution receives the triangles, if there are any.</summary>
     public TriangulateResult Execute(Paths64 paths, Paths64 solution)
     {
         ReadPaths(paths);

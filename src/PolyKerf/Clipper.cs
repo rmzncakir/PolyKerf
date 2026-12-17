@@ -95,7 +95,7 @@ public static partial class Clipper
         BooleanOp(ClipType.Xor, subject, clip, fillRule, precision);
 
     /// <summary>Runs a boolean operation.</summary>
-    /// <param name="clipType">The operation.</param>
+    /// <param name="clipType">Intersection, union, difference or xor.</param>
     /// <param name="subject">The polygons to operate on.</param>
     /// <param name="clip">The polygons to operate with, or null for none.</param>
     /// <param name="fillRule">Which regions of the paths count as filled.</param>
@@ -117,7 +117,7 @@ public static partial class Clipper
     }
 
     /// <summary>Runs a boolean operation.</summary>
-    /// <param name="clipType">The operation.</param>
+    /// <param name="clipType">Intersection, union, difference or xor.</param>
     /// <param name="subject">The polygons to operate on.</param>
     /// <param name="clip">The polygons to operate with, or null for none.</param>
     /// <param name="fillRule">Which regions of the paths count as filled.</param>

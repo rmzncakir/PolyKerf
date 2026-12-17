@@ -1,7 +1,7 @@
 /*******************************************************************************
 * Author    :  Angus Johnson                                                   *
 * Website   :  https://www.angusj.com                                          *
-* Copyright :  Angus Johnson 2010-2026                                         *
+* Copyright :  Angus Johnson 2010-2025                                         *
 * License   :  https://www.boost.org/LICENSE_1_0.txt                           *
 * Modified  :  Translated to C# and changed for PolyKerf. Based on             *
 *              clipper.triangulation.h, Clipper2 C++ 2.0 (commit 4be46556)     *
@@ -19,10 +19,10 @@ public enum TriangulateResult
     /// this.</summary>
     Fail,
 
-    /// <summary>There is no path with three or more points that aren't on one line.</summary>
+    /// <summary>The paths cover no area.</summary>
     NoPolygons,
 
-    /// <summary>Edges cross each other by more than rounding explains, or polygons overlap. A union of the paths removes
-    /// both.</summary>
+    /// <summary>Polygons overlap or wind the wrong way, for example where edges cross, somewhere two units or more from
+    /// their edges. A union of the paths removes this.</summary>
     PathsIntersect,
 }

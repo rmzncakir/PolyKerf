@@ -59,7 +59,6 @@ public static partial class Clipper
 
     /// <summary>Returns the smallest rectangle around a path, or an empty one at the origin for a path without
     /// points.</summary>
-    /// <param name="path">The path.</param>
     public static Rect64 GetBounds(Path64 path)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -68,7 +67,6 @@ public static partial class Clipper
 
     /// <summary>Returns the smallest rectangle around all paths, or an empty one at the origin if there are no
     /// points.</summary>
-    /// <param name="paths">The paths.</param>
     public static Rect64 GetBounds(Paths64 paths)
     {
         ArgumentNullException.ThrowIfNull(paths);
@@ -112,7 +110,7 @@ public static partial class Clipper
     }
 
     /// <summary>Returns a moved copy of a path.</summary>
-    /// <param name="path">The path.</param>
+    /// <param name="path">The path to move. It isn't changed.</param>
     /// <param name="dx">How far to move it horizontally.</param>
     /// <param name="dy">How far to move it vertically.</param>
     /// <exception cref="OverflowException">A moved coordinate doesn't fit in 64 bits.</exception>
@@ -127,7 +125,7 @@ public static partial class Clipper
     }
 
     /// <summary>Returns moved copies of paths.</summary>
-    /// <param name="paths">The paths.</param>
+    /// <param name="paths">The paths to move. They aren't changed.</param>
     /// <param name="dx">How far to move them horizontally.</param>
     /// <param name="dy">How far to move them vertically.</param>
     /// <exception cref="OverflowException">A moved coordinate doesn't fit in 64 bits.</exception>
@@ -142,7 +140,7 @@ public static partial class Clipper
     }
 
     /// <summary>Returns a moved copy of a path.</summary>
-    /// <param name="path">The path.</param>
+    /// <param name="path">The path to move. It isn't changed.</param>
     /// <param name="dx">How far to move it horizontally.</param>
     /// <param name="dy">How far to move it vertically.</param>
     public static PathD TranslatePath(PathD path, double dx, double dy)
@@ -156,7 +154,7 @@ public static partial class Clipper
     }
 
     /// <summary>Returns moved copies of paths.</summary>
-    /// <param name="paths">The paths.</param>
+    /// <param name="paths">The paths to move. They aren't changed.</param>
     /// <param name="dx">How far to move them horizontally.</param>
     /// <param name="dy">How far to move them vertically.</param>
     public static PathsD TranslatePaths(PathsD paths, double dx, double dy)

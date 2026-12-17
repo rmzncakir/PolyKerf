@@ -3,7 +3,8 @@ using C2 = Clipper2Lib;
 
 namespace PolyKerf.Benchmarks;
 
-/// <summary>The difference of two parts, as a nesting engine works out where one part may not go around another.</summary>
+/// <summary>The Minkowski difference of two parts, which shows where one can't be placed without overlapping the
+/// other.</summary>
 [MemoryDiagnoser]
 public class MinkowskiBenchmarks
 {

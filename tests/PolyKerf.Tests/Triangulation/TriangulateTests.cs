@@ -193,6 +193,30 @@ public class TriangulateTests
         if (isFine) Assert.Null(TriangleCover.FindErrorBeyond(paths, triangles, 2.01, new Random(1)));
     }
 
+    /// <summary>A strip of the given width lies on the edge of a square, once more or the wrong way.</summary>
+    [Theory]
+    [InlineData(3, true)]
+    [InlineData(4, false)]
+    public void Thin_overlap_is_covered_once_and_thin_wrong_way_left_out(int width, bool isFine)
+    {
+        Path64 square = [new(0, 0), new(1_000, 0), new(1_000, 1_000), new(0, 1_000)];
+        Path64 strip = [new(0, -width), new(1_000, -width), new(1_000, 0), new(0, 0)];
+        Path64 inside = [new(0, 0), new(1_000, 0), new(1_000, width), new(0, width)];
+
+        foreach ((Paths64 paths, double area) in new (Paths64, double)[]
+        {
+            ([square, strip, strip], 1_000.0 * (1_000 + width)),
+            ([square, inside], 1_000.0 * 1_000),
+            ([square, [.. Enumerable.Reverse(strip)]], 1_000.0 * 1_000),
+        })
+        {
+            TriangulateResult result = Clipper.Triangulate(paths, out Paths64 triangles);
+
+            Assert.Equal(isFine ? TriangulateResult.Success : TriangulateResult.PathsIntersect, result);
+            Assert.Equal(isFine ? area : 0, Clipper.Area(triangles));
+        }
+    }
+
     /// <summary>Repairs don't add up: each is measured from where the edge was in the beginning.</summary>
     [Fact]
     public void Points_can_not_drag_an_edge_away()

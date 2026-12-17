@@ -1,7 +1,7 @@
 /*******************************************************************************
 * Author    :  Angus Johnson                                                   *
 * Website   :  https://www.angusj.com                                          *
-* Copyright :  Angus Johnson 2010-2025                                         *
+* Copyright :  Angus Johnson 2010-2026                                         *
 * License   :  https://www.boost.org/LICENSE_1_0.txt                           *
 * Modified  :  Translated to C# and changed for PolyKerf. Based on             *
 *              clipper.engine.h and .cpp, Clipper2 C++ 3.0 (7f9b3ac6)       *

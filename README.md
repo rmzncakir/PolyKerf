@@ -2,13 +2,13 @@
 
 Polygon clipping (union, difference, intersection), offsetting and triangulation for .NET.
 
-**Status: early work, nothing to use yet.**
+Not released yet.
 
 PolyKerf is a C# port of [Clipper2](https://github.com/PolyClipping/Clipper2), whose own C# version is no longer maintained. It is a separate project and is not affiliated with Clipper2 or its authors.
 
 ## Differences from Clipper2
 
-Results match those of Clipper2's C++ version 3.0 point for point, as far as the [tests](#tests) reach, except for triangulation and two corrected errors. The names are close to those of its former C# version.
+Results match those of Clipper2's C++ version 3.0 point for point, as far as the [tests](#tests) reach, except for triangulation, two corrected errors and some of the cases under [Other behaviour](#other-behaviour). The names are close to those of its former C# version.
 
 ### Bad input
 
@@ -18,7 +18,7 @@ A coordinate or a distance that isn't a number, or is too large, throws an `Argu
 
 Clipper2 3.0 has none. The one in version 2.0 reported success but covered the wrong area for 2.2% of 100,000 generated parts with holes, and never ended on some other input. `Triangulate` keeps its signature, but it is a constrained Delaunay triangulation of PolyKerf's own. A result of `Success` has passed an exact check that the triangles cover the polygons once.
 
-After rounding, the result of `Union` can have edges that cross by up to two units of the last kept decimal, 0.0002 with 4 decimals. `Triangulate` leads one of them through the end of the other and leaves out slivers that rounding turned inside out. Deeper crossings give `PathsIntersect` and no triangles. Call `Union` on the paths first, or once more if they already come from one. That was needed for 2 of 400,000 random unions, and one more `Union` was enough for both. Beyond about 2^58, after scaling, the result of `Union` itself can cross much deeper, as in the original, and `Triangulate` refuses it.
+After rounding, the result of `Union` can have edges that cross by up to two units of the last kept decimal, 0.0002 with 4 decimals. `Triangulate` leads one of them through the end of the other and leaves out slivers that rounding turned inside out. Where polygons still overlap or wind the wrong way, it covers that region once, or leaves it out, if every point of it is less than two units from an edge. Anything wider gives `PathsIntersect` and no triangles. Call `Union` on the paths first, or once more if they already come from one. That was needed for 2 of 400,000 random unions, and one more `Union` was enough for both. Beyond about 2^58, after scaling, the result of `Union` itself can cross much deeper, as in the original, and `Triangulate` refuses it.
 
 ### Thin holes and islands
 
@@ -35,7 +35,7 @@ Where two edges run on from the same point, the original can fill a narrow gap t
 - The groups of an offset may be wound different ways, and each grows on its own outer side, as in the C++ version. Clipper2's former C# version can lose a group wound the other way: grow the square from 0,0 to 1000,1000 and, as a second group, the clockwise square from 2000,0 to 2100,100 by 10, and it returns only the large square.
 - `RamerDouglasPeucker` leaves out the point before a repeated one, as the original does, so a closed path shouldn't repeat its first point at the end.
 
-Not ported: open paths in clipping, `PolyTree` results, Z coordinates, `RectClip`, the delta callback of offsets, and the small helpers besides `Area`, `GetBounds`, `TranslatePath(s)` and `RamerDouglasPeucker`, such as `PointInPolygon`, `SimplifyPaths` and `Ellipse`.
+Ported but not public: open paths in clipping and `PolyTree` results. Not ported: Z coordinates, `RectClip`, the delta callback of offsets, and the small helpers besides `Area`, `GetBounds`, `TranslatePath(s)` and `RamerDouglasPeucker`, such as `PointInPolygon`, `SimplifyPaths` and `Ellipse`.
 
 ## Tests
 
@@ -47,6 +47,21 @@ Not ported: open paths in clipping, `PolyTree` results, Z coordinates, `RectClip
 
 `POLYKERF_RANDOM_SETS` (clipping), `POLYKERF_OFFSET_SETS` (offsetting), `POLYKERF_MINKOWSKI_SETS` (Minkowski sums and differences), `POLYKERF_TRIANGLE_SETS` (triangulation), `POLYKERF_AREA_SETS` (areas) and `POLYKERF_PARTS_SETS` (unions of the differences of convex parts) set how many random inputs are used.
 
+## Speed
+
+`bench/PolyKerf.Benchmarks` compares PolyKerf with the former C# version of Clipper2, 2.0.0, using [BenchmarkDotNet](https://github.com/dotnet/BenchmarkDotNet). Run it with `dotnet run -c Release --project bench/PolyKerf.Benchmarks -- --filter "*"`. On an Intel Core i7-13620H with .NET 10.0.15, the mean times were:
+
+| Case | Clipper2 2.0.0 | PolyKerf |
+| --- | --- | --- |
+| Minkowski difference of two gears of 50 points | 85.5 ms | 60.9 ms |
+| Offset of 1,891 points in two groups by 2^42 | 1.85 s | 1.06 s |
+| Offset of a gear of 200 points with four holes of 16 | 858 µs | 402 µs |
+| Triangulation of the same gear | 184 µs | 191 µs |
+
+The two offsets of 1,891 points don't give the same result, for the reasons under [Other behaviour](#other-behaviour). In the other cases the benchmark checks that both cover the same region.
+
 ## License
 
 [Boost Software License 1.0](LICENSE), the license of Clipper2. The copyright notices of the original source files are kept in the files derived from them.
+
+The library has no dependencies. The tests use xunit.v3 (Apache-2.0) and NetTopologySuite (BSD-3-Clause), and the benchmarks use BenchmarkDotNet (MIT) and the Clipper2 package 2.0.0 (Boost Software License 1.0).

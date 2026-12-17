@@ -1,7 +1,7 @@
 /*******************************************************************************
 * Author    :  Angus Johnson                                                   *
 * Website   :  https://www.angusj.com                                          *
-* Copyright :  Angus Johnson 2010-2026                                         *
+* Copyright :  Angus Johnson 2010-2025                                         *
 * License   :  https://www.boost.org/LICENSE_1_0.txt                           *
 * Modified  :  Translated to C# and changed for PolyKerf. The functions are    *
 *              those of clipper.triangulation.h, Clipper2 C++ 2.0 (commit      *
@@ -16,9 +16,11 @@ namespace PolyKerf;
 public static partial class Clipper
 {
     /// <summary>Cuts polygons into triangles that use only the polygons' own points.</summary>
-    /// <remarks>Edges may cross by up to two units, since the result of a union can have such edges after rounding. One of them
-    /// is then led through the end of the other. If the result is <see cref="TriangulateResult.PathsIntersect"/>, a union
-    /// with <see cref="FillRule.NonZero"/> removes the crossings.</remarks>
+    /// <remarks>Edges may cross by up to two units, since the result of a union can have such edges after rounding.
+    /// One of them is then led through the end of the other. Where the polygons overlap or wind the wrong way, a region
+    /// whose every point is less than two units from an edge is covered once or left out. If the result is
+    /// <see cref="TriangulateResult.PathsIntersect"/>, a union with <see cref="FillRule.NonZero"/> removes the
+    /// rest.</remarks>
     /// <param name="paths">The polygons. Outers may be wound either way, but all the same way, with their holes the other
     /// way. They may touch, but not cross themselves or each other.</param>
     /// <param name="solution">Receives the triangles, all wound the same way. It's empty unless the result is

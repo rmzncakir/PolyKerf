@@ -1,7 +1,7 @@
 /*******************************************************************************
 * Author    :  Angus Johnson                                                   *
 * Website   :  https://www.angusj.com                                          *
-* Copyright :  Angus Johnson 2010-2025                                         *
+* Copyright :  Angus Johnson 2010-2024                                         *
 * License   :  https://www.boost.org/LICENSE_1_0.txt                           *
 * Modified  :  Translated to C# and changed for PolyKerf. Based on             *
 *              clipper.engine.h, Clipper2 C++ 3.0 (commit 7f9b3ac6)            *
@@ -44,7 +44,7 @@ public sealed class ClipperD : ClipperBase
     internal void AddOpenSubject(PathsD paths) => Add(paths, PathType.Subject, true, nameof(paths));
 
     /// <summary>Runs an operation. The added paths are kept, so another one can follow.</summary>
-    /// <param name="clipType">The operation.</param>
+    /// <param name="clipType">Intersection, union, difference or xor.</param>
     /// <param name="fillRule">Which regions of the added paths count as filled.</param>
     /// <param name="solutionClosed">Receives the result in place of its current content. Outer polygons have a
     /// positive area and holes a negative one.</param>
