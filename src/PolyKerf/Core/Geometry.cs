@@ -44,6 +44,12 @@ internal static class Geometry
     /// <summary>Returns 1, 0 or -1 as a * b is greater than, equal to or less than c * d.</summary>
     public static int CompareProducts(long a, long b, long c, long d)
     {
+        // In doubles each product is within 3.0001 roundings of the exact one, relative to its size, and the difference
+        // adds one more. Beyond 1e-15 of their sum the sign is certain, which decides nearly every case.
+        double ab = (double)a * b, cd = (double)c * d, difference = ab - cd;
+
+        if (Math.Abs(difference) > 1e-15 * (Math.Abs(ab) + Math.Abs(cd))) return difference > 0 ? 1 : -1;
+
         long abHi = Math.BigMul(a, b, out long abLo);
         long cdHi = Math.BigMul(c, d, out long cdLo);
 
