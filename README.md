@@ -6,6 +6,8 @@ Not released yet.
 
 PolyKerf is a C# port of [Clipper2](https://github.com/PolyClipping/Clipper2), whose own C# version is no longer maintained. It is a separate project and is not affiliated with Clipper2 or its authors.
 
+It targets .NET 10, so a project needs .NET 10 or later to use it. Clipper2's former C# version targeted .NET Standard 2.0 and also ran on .NET Framework, which PolyKerf doesn't.
+
 ## Differences from Clipper2
 
 Results match those of Clipper2's C++ version 3.0 point for point, as far as the [tests](#tests) reach, except for triangulation, two corrected errors and some of the cases under [Other behaviour](#other-behaviour). The names are close to those of its former C# version.
