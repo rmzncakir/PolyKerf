@@ -1,3 +1,4 @@
+using System;
 using PolyKerf.Tests.Data;
 using Xunit;
 
@@ -6,6 +7,17 @@ namespace PolyKerf.Tests.Oracle;
 public class CppClipperTests
 {
     public static bool IsAvailable => CppClipper.IsAvailable;
+
+    // The CI sets POLYKERF_REQUIRE_ORACLE, so that a reference library that didn't build or load fails the run there
+    // instead of skipping the comparisons.
+    [Fact]
+    public void Reference_libraries_are_there_where_required()
+    {
+        if (Environment.GetEnvironmentVariable("POLYKERF_REQUIRE_ORACLE") != "1") return;
+
+        Assert.True(CppClipper.IsAvailable, CppClipper.SkipReason);
+        Assert.True(CppTriangulation.IsAvailable, CppTriangulation.SkipReason);
+    }
 
     [Fact(Skip = CppClipper.SkipReason, SkipUnless = nameof(IsAvailable))]
     public void Reference_library_unites_two_squares()
