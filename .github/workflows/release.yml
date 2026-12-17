@@ -1,0 +1,48 @@
+name: Release
+
+# Pushing a tag such as v1.0.0-preview.1 runs the tests, packs the library and saves a draft release with the
+# package. The version in the project file has to match the tag.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - run: dotnet pack src/PolyKerf -c Release -o artifacts/package -p:ContinuousIntegrationBuild=true
+
+      - name: Save a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          test -f "artifacts/package/PolyKerf.$version.nupkg" || { echo "The project's version isn't $version."; exit 1; }
+          flags=()
+          if [[ "$version" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" artifacts/package/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "PolyKerf $version" --notes "Notes to follow." "${flags[@]}"
