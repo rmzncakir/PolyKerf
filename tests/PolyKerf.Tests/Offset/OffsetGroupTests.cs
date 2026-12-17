@@ -7,6 +7,7 @@ using Xunit;
 
 namespace PolyKerf.Tests.Offset;
 
+// The cases from Clipper2 (commit 7f9b3ac6) are copyright Angus Johnson, under the Boost Software License 1.0.
 /// <summary>Which side of each polygon is filled, and paths without an area. Most cases come from Clipper2's tests
 /// TestOffsetOrientation.cpp and TestOffsets.cpp. Each offset is also compared with the C++ original, if it's
 /// there.</summary>

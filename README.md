@@ -4,13 +4,13 @@ Polygon clipping (union, difference, intersection), offsetting and triangulation
 
 Version 1.0.0-preview.1 is a preview: names and signatures may still change before 1.0.0. Install it with `dotnet add package PolyKerf --prerelease`.
 
-PolyKerf is a C# port of [Clipper2](https://github.com/PolyClipping/Clipper2), whose own C# version is no longer maintained. It is a separate project and is not affiliated with Clipper2 or its authors.
+PolyKerf is a C# port of [Clipper2](https://github.com/PolyClipping/Clipper2), whose own C# version is no longer maintained. It is a separate project and is not affiliated with Clipper2 or its authors. The algorithms, and most of the code, are Clipper2's, by Angus Johnson and its contributors. PolyKerf translates them, and its tests check input by input that the results equal those of the C++ version.
 
 It targets .NET 10, so a project needs .NET 10 or later to use it. Clipper2's former C# version targeted .NET Standard 2.0 and also ran on .NET Framework, which PolyKerf doesn't.
 
 ## Differences from Clipper2
 
-Results match those of Clipper2's C++ version 3.0 point for point, as far as the [tests](#tests) reach, except for triangulation, two corrected errors and some of the cases under [Other behaviour](#other-behaviour). The names are close to those of its former C# version.
+Results match those of Clipper2's C++ version 3.0 point for point, as far as the [tests](#tests) reach, except for triangulation, two corrected errors and some of the cases under [Other behaviour](#other-behaviour). The names are close to those of its former C# version. The cases below are listed so that a project moving from that version knows what changes.
 
 ### Bad input
 
@@ -18,7 +18,7 @@ A coordinate or a distance that isn't a number, or is too large, throws an `Argu
 
 ### Triangulation
 
-Clipper2 3.0 has none. The one in version 2.0 reported success but covered the wrong area for 2.2% of 100,000 generated parts with holes, and never ended on some other input. `Triangulate` keeps its signature, but it is a constrained Delaunay triangulation of PolyKerf's own. A result of `Success` has passed an exact check that the triangles cover the polygons once. Each triangle has a positive `Area`, whichever way the polygons are wound. The values of `TriangulateResult` start with a capital letter, like those of the other enums: `Success` in place of `success`.
+Clipper2 3.0 has none: its authors removed it because it wasn't ready for release. The one in version 2.0 reported success but covered the wrong area for 2.2% of 100,000 generated parts with holes, and never ended on some other input. `Triangulate` keeps its signature, but it is a constrained Delaunay triangulation of PolyKerf's own. A result of `Success` has passed an exact check that the triangles cover the polygons once. Each triangle has a positive `Area`, whichever way the polygons are wound. The values of `TriangulateResult` start with a capital letter, like those of the other enums: `Success` in place of `success`.
 
 After rounding, the result of `Union` can have edges that cross by up to two units of the last kept decimal, 0.0002 with 4 decimals. `Triangulate` leads one of them through the end of the other and leaves out slivers that rounding turned inside out. Where polygons still overlap or wind the wrong way, it covers that region once, or leaves it out, if every point of it is less than two units from an edge. Anything wider gives `PathsIntersect` and no triangles. Call `Union` on the paths first, or once more if they already come from one. That was needed for 2 of 400,000 random unions, and one more `Union` was enough for both. Beyond about 2^58, after scaling, the result of `Union` itself can cross much deeper, as in the original, and `Triangulate` refuses it.
 
@@ -59,7 +59,7 @@ The functions of `Clipper` and `Minkowski` keep nothing between calls and leave 
 
 ## Speed
 
-`bench/PolyKerf.Benchmarks` compares PolyKerf with the former C# version of Clipper2, 2.0.0, using [BenchmarkDotNet](https://github.com/dotnet/BenchmarkDotNet). Run it with `dotnet run -c Release --project bench/PolyKerf.Benchmarks -- --filter "*"`. On an Intel Core i7-13620H with .NET 10.0.15, the mean times were:
+`bench/PolyKerf.Benchmarks` compares PolyKerf with the former C# version of Clipper2, 2.0.0, using [BenchmarkDotNet](https://github.com/dotnet/BenchmarkDotNet). Run it with `dotnet run -c Release --project bench/PolyKerf.Benchmarks -- --filter "*"`. It compares with that version because it is the one .NET projects could use. Clipper2's C++ version was as fast or faster in the four cases where the two were timed, up to about twice as fast, as in the one under [Many overlapping polygons](#many-overlapping-polygons). On an Intel Core i7-13620H with .NET 10.0.15, the mean times were:
 
 | Case | Clipper2 2.0.0 | PolyKerf |
 | --- | --- | --- |
