@@ -80,7 +80,6 @@ public abstract partial class ClipperBase
         _topEdges = null;
         _scanlineList.Clear();
         _intersectNodes.Clear();
-        Array.Clear(_intersectSortBuffer);
         _selWindows.Clear();
         Array.Clear(_selOrder);
         _outrecList.Clear();

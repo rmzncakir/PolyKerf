@@ -9,6 +9,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace PolyKerf;
 
@@ -21,12 +22,21 @@ public abstract partial class ClipperBase
             a.Pt.Y == b.Pt.Y ? a.Pt.X < b.Pt.X : a.Pt.Y > b.Pt.Y;
     }
 
+    // where a node is and where it was in the list
+    private readonly record struct NodeKey(long Y, long X, int Index);
+
+    private readonly struct NodeKeySort : ILess<NodeKey>
+    {
+        public bool Less(in NodeKey a, in NodeKey b) => a.Y == b.Y ? a.X < b.X : a.Y > b.Y;
+    }
+
     // AEL positions [Lo, Hi), starting at edge First, whose CurrX order is broken.
     // Edges outside every window are already in place.
     private readonly record struct SelWindow(int Lo, int Hi, long MaxX, Active First);
 
     private readonly List<IntersectNode> _intersectNodes = [];
-    private IntersectNode[] _intersectSortBuffer = []; // shared by the sorts of all scanbeams
+    private NodeKey[] _nodeKeys = [];
+    private NodeKey[] _nodeKeySortBuffer = []; // shared by the sorts of all scanbeams
     private readonly List<SelWindow> _selWindows = [];
     private Active[] _selOrder = [];
 
@@ -235,7 +245,7 @@ public abstract partial class ClipperBase
 
         // First we sort so intersections proceed in a bottom up order. The sort is
         // stable because the order of intersections at the same point changes the output
-        StableSort.Sort(_intersectNodes, new IntersectListSort(), ref _intersectSortBuffer);
+        SortIntersectNodes();
 
         // Now as we process these intersections, we must sometimes adjust the order
         // to ensure that intersecting edges are always adjacent ...
@@ -258,6 +268,48 @@ public abstract partial class ClipperBase
             node.Edge2.CurrX = node.Pt.X;
             CheckJoinLeft(node.Edge2, node.Pt, true);
             CheckJoinRight(node.Edge1, node.Pt, true);
+        }
+    }
+
+    // A node holds two references, so each move of one goes through a write barrier. Past a few nodes it's quicker
+    // to sort their keys and then move each node once. Equal keys keep their order, so the result is the same.
+    private void SortIntersectNodes()
+    {
+        Span<IntersectNode> nodes = CollectionsMarshal.AsSpan(_intersectNodes);
+
+        // an insertion sort, which needs no buffer
+        if (nodes.Length <= 16)
+        {
+            StableSort.Sort(nodes, new IntersectListSort());
+            return;
+        }
+
+        if (_nodeKeys.Length < nodes.Length) _nodeKeys = new NodeKey[Math.Max(nodes.Length, 2 * _nodeKeys.Length)];
+
+        Span<NodeKey> keys = _nodeKeys.AsSpan(0, nodes.Length);
+
+        for (int i = 0; i < nodes.Length; i++) keys[i] = new NodeKey(nodes[i].Pt.Y, nodes[i].Pt.X, i);
+
+        StableSort.Sort(keys, new NodeKeySort(), ref _nodeKeySortBuffer);
+
+        // Each node goes where its key went. Following the cycles of that order moves it there without a copy of the
+        // list. A key whose index is its own place is done.
+        for (int start = 0; start < nodes.Length; start++)
+        {
+            if (keys[start].Index == start) continue;
+
+            IntersectNode first = nodes[start];
+            int to = start;
+
+            for (int from = keys[to].Index; from != start; from = keys[to].Index)
+            {
+                nodes[to] = nodes[from];
+                keys[to] = keys[to] with { Index = to };
+                to = from;
+            }
+
+            nodes[to] = first;
+            keys[to] = keys[to] with { Index = to };
         }
     }
 

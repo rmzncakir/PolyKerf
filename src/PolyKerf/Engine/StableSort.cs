@@ -34,7 +34,7 @@ internal static class StableSort
         Sort(items, order, ref buffer);
     }
 
-    private static void Sort<T, TLess>(Span<T> items, TLess order, ref T[] buffer) where TLess : struct, ILess<T>
+    public static void Sort<T, TLess>(Span<T> items, TLess order, ref T[] buffer) where TLess : struct, ILess<T>
     {
         for (int start = 0; start < items.Length; start += RunLength)
             InsertionSort(items.Slice(start, Math.Min(RunLength, items.Length - start)), order);
