@@ -11,9 +11,11 @@ namespace PolyKerf;
 /// <para>The methods are from L. Guibas and J. Stolfi, "Primitives for the manipulation of general subdivisions and the
 /// computation of Voronoi diagrams", ACM Transactions on Graphics 4 (1985), for connecting the points by halves; M. V.
 /// Anglada, "An improved incremental algorithm for constructing restricted Delaunay triangulations", Computers &amp; Graphics
-/// 21 (1997), for filling the space beside an edge; and S. W. Sloan, "A fast algorithm for generating constrained Delaunay
+/// 21 (1997), for filling the space beside an edge; S. W. Sloan, "A fast algorithm for generating constrained Delaunay
 /// triangulations", Computers &amp; Structures 47 (1993), for putting the edges in first and improving the triangles
-/// afterwards. The code isn't taken from Clipper2 or any other implementation.</para>
+/// afterwards; and J. R. Shewchuk, "Adaptive precision floating-point arithmetic and fast robust geometric predicates",
+/// Discrete &amp; Computational Geometry 18 (1997), for the limit on the rounding error when a point is tested against a
+/// circle. The code isn't taken from Clipper2 or any other implementation.</para>
 /// <para>An instance is used once.</para>
 /// </remarks>
 internal sealed partial class Triangulator(bool useDelaunay)
