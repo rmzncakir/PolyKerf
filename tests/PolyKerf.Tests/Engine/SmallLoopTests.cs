@@ -67,6 +67,16 @@ public class SmallLoopTests
 
     public static TheoryData<int> Numbers => [.. Enumerable.Range(0, Cases.Length)];
 
+    // on a 0 to 50 grid
+    private static readonly ClipInput[] LargeHoles =
+    [
+        new(ClipType.Union, FillRule.NonZero,
+            [[(9, 50), (38, 27), (35, 13)], [(38, 20), (27, 20), (30, 38)], [(50, 32), (34, 36), (14, 46)]], [], []),
+        new(ClipType.Difference, FillRule.Negative,
+            [[(7, 10), (12, 19), (11, 3)], [(5, 3), (19, 19), (17, 2)]], [],
+            [[(17, 1), (15, 6), (8, 6), (19, 18)], [(1, 19), (7, 10), (21, 3)]]),
+    ];
+
     [Theory]
     [MemberData(nameof(Numbers))]
     public void Holes_and_islands_that_an_edge_goes_through_are_kept(int number)
@@ -205,25 +215,27 @@ public class SmallLoopTests
         }
     }
 
-    /// <summary>A hole as large as the triangles around it, which touches the ring around it at a corner. At some scales
-    /// rounding turns the touch into a crossing. Far out the hole is too large for doubles to measure to a fraction of a
-    /// unit, but no edge cuts it, so the answer at one point inside it is enough.</summary>
+    /// <summary>Holes as large as the triangles around them, which touch the ring around them at a corner. At some
+    /// scales rounding turns the touch into a crossing. Far out such a hole is too large for doubles to measure to a
+    /// fraction of a unit. With no edge through it the answer at one point inside it is enough, and with one, as in the
+    /// second, the doubles only need to be precise relative to its width.</summary>
     [Theory]
-    [InlineData(1L)]
-    [InlineData(1_000_000_000L)]
-    [InlineData(100_000_000_000L)]
-    public void Large_hole_is_kept_at_every_scale(long scale)
+    [InlineData(0, 1L, 0)]
+    [InlineData(0, 1_000_000_000L, 35.37)]
+    [InlineData(0, 100_000_000_000L, 0)]
+    [InlineData(1, 1L, 8.4)]
+    [InlineData(1, 1_000_000_000L, 8.4)]
+    public void Large_holes_are_kept_at_every_scale(int number, long scale, double filledByOriginal)
     {
-        var input = new ClipInput(ClipType.Union, FillRule.NonZero,
-            [[(9, 50), (38, 27), (35, 13)], [(38, 20), (27, 20), (30, 38)], [(50, 32), (34, 36), (14, 46)]], [], []);
+        ClipInput input = LargeHoles[number];
         double expected = FaceArea.Measure(RandomInput.Scale(input, 10_000)).Area / 1e8;
         ClipInput scaled = RandomInput.Scale(input, 10_000 * scale);
 
         Assert.Equal(expected, GetGridArea(EngineComparison.Run(scaled).Closed, 10_000 * scale), 0.01);
 
-        // if this fails, the original has been corrected too: it fills the hole
-        if (CppClipper.IsAvailable && scale == 1_000_000_000)
-            Assert.Equal(35.37, GetGridArea(CppClipper.Run(scaled).Closed, 10_000 * scale) - expected, 0.01);
+        // if this fails, the original has been corrected too
+        if (CppClipper.IsAvailable)
+            Assert.Equal(filledByOriginal, GetGridArea(CppClipper.Run(scaled).Closed, 10_000 * scale) - expected, 0.01);
     }
 
     private static TwistLoop MakeLoop(params (long X, long Y)[] corners)

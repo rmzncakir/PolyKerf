@@ -23,12 +23,17 @@ internal sealed class TwistLoop
     /// than ten.</summary>
     public const int MaxCuts = 50;
 
-    // relative to the first corner, doubles below this place the cuts of GetPieces to within a thousandth of a unit
-    private const long LocalLimit = 1L << 40;
+    // Past 2^40 across, a loop also has to be this wide to be judged. A long narrow one lies mostly within NearDist of
+    // its sides, where the answer at Q says little, and keeping it was more often wrong than right.
+    private const double MinFarWidth = 1 << 20;
 
     private readonly Point64[] _corners;
     private readonly int _orient;
     private readonly long _left, _right, _top, _bottom;
+
+    // Relative to the first corner, doubles below this place the cuts of GetPieces to within a thousandth of a unit, or
+    // of the loop's width if it's wider. A piece narrower than that can count to the wrong side.
+    private readonly long _localLimit;
 
     public TwistLoop(OutPt op)
     {
@@ -37,9 +42,20 @@ internal sealed class TwistLoop
         foreach (Point64 c in _corners)
             if (!IsInRange(c)) return;
 
+        // the width is twice the area over the longest side
+        Int128 twiceArea = ((Int128)(_corners[1].X - _corners[0].X) * (_corners[2].Y - _corners[0].Y)) -
+            ((Int128)(_corners[1].Y - _corners[0].Y) * (_corners[2].X - _corners[0].X));
+        double longest = Math.Sqrt(Math.Max(Math.Max(Geometry.DistanceSqr(_corners[0], _corners[1]),
+            Geometry.DistanceSqr(_corners[1], _corners[2])), Geometry.DistanceSqr(_corners[2], _corners[0])));
+        double width = longest > 0 ? Math.Abs((double)twiceArea) / longest : 0;
+
+        if (width < MinFarWidth && !(IsWithin(_corners[1], 1L << 40) && IsWithin(_corners[2], 1L << 40))) return;
+
         IsUsable = true;
-        IsSmall = IsLocal(_corners[1]) && IsLocal(_corners[2]);
         _orient = Geometry.CrossProductSign(_corners[0], _corners[1], _corners[2]);
+        double limit = Math.Max(1, width) * (1L << 40);
+        _localLimit = limit < 1L << 62 ? (long)limit : long.MaxValue;
+        IsSmall = IsLocal(_corners[1]) && IsLocal(_corners[2]);
 
         // the loop's centroid, rounded to half units
         Point64 ip = _corners[0];
@@ -54,7 +70,7 @@ internal sealed class TwistLoop
         _bottom = Math.Max(Math.Max(_corners[0].Y, _corners[1].Y), _corners[2].Y) + 1;
     }
 
-    /// <summary>False when a corner is out of range.</summary>
+    /// <summary>False when a corner is out of range, or the loop is long and narrow.</summary>
     public bool IsUsable { get; }
 
     /// <summary>Whether the loop is small enough for <see cref="GetPieces"/>.</summary>
@@ -64,8 +80,10 @@ internal sealed class TwistLoop
     public Point64 Q { get; }
 
     /// <summary>Whether a point is near enough for <see cref="GetPieces"/>.</summary>
-    public bool IsLocal(Point64 pt) =>
-        Math.Abs(pt.X - _corners[0].X) < LocalLimit && Math.Abs(pt.Y - _corners[0].Y) < LocalLimit;
+    public bool IsLocal(Point64 pt) => IsWithin(pt, _localLimit);
+
+    private bool IsWithin(Point64 pt, long limit) =>
+        Math.Abs(pt.X - _corners[0].X) < limit && Math.Abs(pt.Y - _corners[0].Y) < limit;
 
     /// <summary>Whether the triangle has room for a point NearDist from each of its sides. Only for a triangle with two
     /// corners at most a unit apart.</summary>

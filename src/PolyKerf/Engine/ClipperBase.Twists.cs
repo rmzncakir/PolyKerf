@@ -25,8 +25,8 @@ public abstract partial class ClipperBase
     //
     // Clipper2 rules the loop out when an edge leaves more beyond it. Here the loop stays if keeping it makes more of it
     // right than wrong, since the answer can be the same on both sides of such an edge. Measuring that takes doubles,
-    // which are precise enough only near the loop's first corner. A loop that reaches farther, or that such an edge
-    // enters from farther out, goes as in Clipper2.
+    // which are precise enough only near the loop's first corner, the nearer the narrower the loop is. A loop that
+    // reaches farther, or that such an edge enters from farther out, goes as in Clipper2.
     //
     // Rounding, or the doubles that look for crossings, can also split off a large loop where a corner of the ring
     // touches one of its edges. It's judged the same way, and as no edge cuts most such loops, the tests are exact.
