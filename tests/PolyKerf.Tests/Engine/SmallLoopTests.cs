@@ -238,6 +238,29 @@ public class SmallLoopTests
             Assert.Equal(filledByOriginal, GetGridArea(CppClipper.Run(scaled).Closed, 10_000 * scale) - expected, 0.01);
     }
 
+    /// <summary>Two spikes, each a path that goes out and back the same way, leave a hole between them. At one scale
+    /// rounding splits off a loop of 1.09 there, and an edge of the hole runs along one side of it, a tenth of a unit
+    /// inside. Since another ring reaches into the loop, it isn't taken for a twist and stays filled, as in the
+    /// original.</summary>
+    [Theory]
+    [InlineData(1L, 0)]
+    [InlineData(100L, 1.09)]
+    [InlineData(1_000_000L, 0)]
+    public void Loop_that_another_ring_reaches_into_is_kept_as_in_the_original(long scale, double filled)
+    {
+        var input = new ClipInput(ClipType.Union, FillRule.EvenOdd,
+            [[(14, 15), (35, 7), (7, 6)], [(34, 4), (14, 23), (34, 4)]], [],
+            [[(25, 12), (22, 7), (4, 25)], [(16, 24), (28, 8), (16, 24)]]);
+        double expected = FaceArea.Measure(RandomInput.Scale(input, 10_000)).Area / 1e8;
+        ClipInput scaled = RandomInput.Scale(input, 10_000 * scale);
+        long[] result = EngineComparison.Run(scaled).Closed;
+
+        Assert.Equal(filled, GetGridArea(result, 10_000 * scale) - expected, 0.01);
+
+        // if this fails, the original has been corrected
+        if (CppClipper.IsAvailable) Assert.Equal(CppClipper.Run(scaled).Closed, result);
+    }
+
     private static TwistLoop MakeLoop(params (long X, long Y)[] corners)
     {
         var outrec = new OutRec(0);
