@@ -8,8 +8,8 @@ namespace PolyKerf.Benchmarks;
 /// <summary>An offset that takes long: 1,891 points in two groups, by 2^42 units with round and bevelled joins. Made by
 /// the random tests.</summary>
 /// <remarks>The results differ. Around the single point of the bevelled group PolyKerf makes a square, as the C++ version
-/// does, and Clipper2's C# version a circle. Its result also has a hole that covers two thirds of the circle around the
-/// input, which can't be right.</remarks>
+/// does, and Clipper2's C# version a circle. The groups are also wound different ways, which that version gets wrong (see
+/// the README): its result has a hole that covers two thirds of the circle around the input.</remarks>
 [MemoryDiagnoser]
 public class OffsetBenchmarks
 {

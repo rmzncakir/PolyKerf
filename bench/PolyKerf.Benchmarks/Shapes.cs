@@ -73,6 +73,41 @@ internal static class Shapes
         return result;
     }
 
+    public static Paths64 FromClipper2(C2.Paths64 paths)
+    {
+        var result = new Paths64(paths.Count);
+
+        foreach (C2.Path64 path in paths)
+        {
+            var copy = new Path64(path.Count);
+
+            foreach (C2.Point64 pt in path) copy.Add(new Point64(pt.X, pt.Y));
+
+            result.Add(copy);
+        }
+
+        return result;
+    }
+
+    /// <summary>Throws unless the two results cover the same region, apart from a strip a unit wide along the edges, where
+    /// the libraries may round crossings differently.</summary>
+    public static void CheckSame(Paths64 ours, C2.Paths64 theirs)
+    {
+        double differ = Math.Abs(Clipper.Area(Clipper.Xor(ours, FromClipper2(theirs), FillRule.EvenOdd)));
+        double limit = GetLength(ours);
+
+        if (differ > limit) throw new InvalidOperationException($"The results differ by an area of {differ}, more than {limit}.");
+    }
+
+    /// <summary>Throws unless the triangles cover the polygons exactly.</summary>
+    public static void CheckCover(Paths64 triangles, Paths64 polygons, string library)
+    {
+        double differ = Math.Abs(Clipper.Area(Clipper.Xor(Clipper.Union(triangles, FillRule.NonZero), polygons,
+            FillRule.EvenOdd)));
+
+        if (differ > 1) throw new InvalidOperationException($"The triangles of {library} miss or exceed the part by {differ}.");
+    }
+
     /// <summary>The length of all edges.</summary>
     public static double GetLength(Paths64 paths)
     {

@@ -17,15 +17,12 @@ public class TriangulationBenchmarks
         // about 200 mm across, with four decimals
         _part = Shapes.ToPolyKerf(Shapes.Part(1_000_000));
         _clipperPart = Shapes.ToClipper2(Shapes.Part(1_000_000));
-        double area = Clipper.Area(_part);
-
         if (Clipper.Triangulate(_part, out Paths64 ours) != TriangulateResult.Success ||
-            Math.Abs(Math.Abs(Clipper.Area(ours)) - area) > 1e-9 * area)
-            throw new InvalidOperationException("PolyKerf doesn't cover the part.");
+            C2.Clipper.Triangulate(_clipperPart, out C2.Paths64 theirs) != C2.TriangulateResult.success)
+            throw new InvalidOperationException("A triangulation failed.");
 
-        if (C2.Clipper.Triangulate(_clipperPart, out C2.Paths64 theirs) != C2.TriangulateResult.success ||
-            Math.Abs(Math.Abs(C2.Clipper.Area(theirs)) - area) > 1e-9 * area)
-            throw new InvalidOperationException("Clipper2 doesn't cover the part.");
+        Shapes.CheckCover(ours, _part, "PolyKerf");
+        Shapes.CheckCover(Shapes.FromClipper2(theirs), _part, "Clipper2");
     }
 
     [Benchmark(Baseline = true)]

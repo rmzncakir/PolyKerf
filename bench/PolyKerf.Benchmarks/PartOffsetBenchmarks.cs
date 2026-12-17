@@ -1,4 +1,3 @@
-using System;
 using BenchmarkDotNet.Attributes;
 using C2 = Clipper2Lib;
 
@@ -20,11 +19,7 @@ public class PartOffsetBenchmarks
         _part = Shapes.ToPolyKerf(Shapes.Part(1_000_000));
         _clipperPart = Shapes.ToClipper2(Shapes.Part(1_000_000));
 
-        Paths64 result = PolyKerf();
-        double ours = Clipper.Area(result), theirs = C2.Clipper.Area(Clipper2());
-
-        if (Math.Abs(ours - theirs) > Shapes.GetLength(result))
-            throw new InvalidOperationException($"The areas differ: {ours} and {theirs}.");
+        Shapes.CheckSame(PolyKerf(), Clipper2());
     }
 
     [Benchmark(Baseline = true)]

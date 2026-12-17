@@ -1,4 +1,3 @@
-using System;
 using BenchmarkDotNet.Attributes;
 using C2 = Clipper2Lib;
 
@@ -28,12 +27,7 @@ public class MinkowskiBenchmarks
         _clipperPattern = Shapes.ToClipper2(pattern);
         _clipperPath = Shapes.ToClipper2(path);
 
-        // the two engines round crossings differently, but each moves an edge by less than a unit
-        Paths64 result = PolyKerf();
-        double ours = Clipper.Area(result), theirs = C2.Clipper.Area(Clipper2());
-
-        if (Math.Abs(ours - theirs) > Shapes.GetLength(result))
-            throw new InvalidOperationException($"The areas differ: {ours} and {theirs}.");
+        Shapes.CheckSame(PolyKerf(), Clipper2());
     }
 
     [Benchmark(Baseline = true)]
