@@ -57,10 +57,10 @@ Ported but not public: open paths in clipping and `PolyTree` results. Not ported
 
 | Case | Clipper2 2.0.0 | PolyKerf |
 | --- | --- | --- |
-| Minkowski difference of two gears of 50 points | 86.7 ms | 61.0 ms |
-| Offset of 1,891 points in two groups by 2^42 | 1.83 s | 1.04 s |
-| Offset of a gear of 200 points with four holes of 16 | 822 µs | 391 µs |
-| Triangulation of the same gear | 179 µs | 100 µs |
+| Minkowski difference of two gears of 50 points | 86.5 ms | 43.8 ms |
+| Offset of 1,891 points in two groups by 2^42 | 1.86 s | 0.77 s |
+| Offset of a gear of 200 points with four holes of 16 | 825 µs | 389 µs |
+| Triangulation of the same gear | 185 µs | 104 µs |
 
 The two offsets of 1,891 points don't give the same result, for the reasons under [Other behaviour](#other-behaviour). In the other cases the benchmark checks that both cover the same region.
 
