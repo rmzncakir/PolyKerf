@@ -11,6 +11,7 @@ public class CoverCheckTests
     private static readonly Path64 Square = Make((0, 0), (10, 0), (10, 10), (0, 10));
     private static readonly Path64 Lower = Make((0, 0), (10, 0), (10, 10));
     private static readonly Path64 Upper = Make((0, 0), (10, 10), (0, 10));
+    private static readonly Path64 Extra = Make((20, 0), (30, 0), (30, 10));
 
     [Fact]
     public void Two_halves_cover_a_square_either_way_round()
@@ -36,8 +37,17 @@ public class CoverCheckTests
         Assert.False(CoverCheck.Covers([Square], halves, [0, 8, 3, 2, 9, 6, 5, -1, 1, 4]));
         Assert.False(CoverCheck.Covers([Square], halves, [7, 8, 3, 2, 9, 6, 5, 0, 1]));
 
-        // two sides that run the same way don't cancel
-        Assert.False(CoverCheck.Covers([Square], [Lower, Lower], [3, 4, 5, 0, 1, 2, -1, -1, -1, -1]));
+        // pairs must name each other: three sides of the last triangle name edges of the square that don't name them
+        Assert.False(CoverCheck.Covers([Square], [Lower, Upper, Lower], [-1, -1, 3, 2, -1, -1, 9, 10, 11, -1, -1, -1, -1]));
+
+        // two sides that run the same way don't cancel, even with nothing else to count
+        Assert.False(CoverCheck.Covers([], [Lower, Lower], [3, 4, 5, 0, 1, 2]));
+
+        // Nor do a side and an edge that run opposite ways but count opposite ways too: the first path turns the other way
+        // from the area of both.
+        Paths64 paths = [Make((0, 0), (10, 10), (10, 0)), Make((20, 0), (40, 0), (40, 20), (20, 20))];
+        Paths64 triangles = [Lower, Make((20, 0), (40, 0), (40, 20)), Make((20, 0), (40, 20), (20, 20))];
+        Assert.False(CoverCheck.Covers(paths, triangles, [9, 11, 10, 13, 14, 6, 5, 15, 12, 0, 2, 1, 8, 3, 4, 7]));
     }
 
     public static TheoryData<string, Paths64> Wrong => new()
@@ -49,6 +59,7 @@ public class CoverCheckTests
         { "a flat one", [Lower, Upper, Make((0, 0), (5, 5), (10, 10))] },
         { "four points", [Square] },
         { "the right area in the wrong place", [Lower, Make((10, 0), (20, 0), (20, 10))] },
+        { "one more, and the same turned the other way", [Lower, Upper, Extra, Reverse(Extra)] },
         { "none", [] },
     };
 
@@ -124,9 +135,11 @@ public class CoverCheckTests
         Assert.True(CoverCheck.Cross(bowTie, new(0, 0), new(10, 10), new(10, 0), new(0, 10)));
         Assert.True(CoverCheck.Cross(bowTie, new(10, 10), new(0, 0), new(0, 10), new(10, 0)));
 
-        // edges that meet at an end, or that aren't the input's
+        // edges that meet at an end, or that aren't both the input's
         Assert.False(CoverCheck.Cross(bowTie, new(0, 0), new(10, 10), new(10, 10), new(10, 0)));
         Assert.False(CoverCheck.Cross([Square], new(0, 0), new(10, 10), new(10, 0), new(0, 10)));
+        Assert.False(CoverCheck.Cross([Square], new(0, 0), new(10, 0), new(5, -5), new(5, 5)));
+        Assert.False(CoverCheck.Cross([Square], new(5, -5), new(5, 5), new(0, 0), new(10, 0)));
 
         // a point on the inside of another edge, and edges along one line
         Paths64 touching = [Square, Make((5, 0), (8, -5), (2, -5))];

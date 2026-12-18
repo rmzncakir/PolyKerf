@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 
 namespace PolyKerf;
 
-/// <summary>Proves with integers that triangles cover polygons, or that the polygons aren't what
-/// <see cref="Clipper.Triangulate(Paths64, out Paths64, bool)"/> takes. It reads only the polygons and the triangles, never
-/// the mesh they were made with, so a mistake there can't get past it.</summary>
+/// <summary>Shows with integers that triangles cover polygons, or that the polygons aren't what
+/// <see cref="Clipper.Triangulate(Paths64, out Paths64, bool)"/> takes. It never reads the mesh the triangles were made
+/// with, and checks whatever the triangulation tells it, so a mistake there can't get past it.</summary>
 /// <remarks>The proof that a check that passes is right is in docs/triangulation.md.</remarks>
 internal static class CoverCheck
 {

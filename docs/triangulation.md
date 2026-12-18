@@ -1,6 +1,6 @@
 # Why a successful triangulation is right
 
-`Clipper.Triangulate` returns `Success` only after a check that reads the paths it was given and the triangles it made, and nothing else. It doesn't look at the mesh the triangles were cut from, and it uses integers only. This page shows that a result that passes the check is right. The code is in [CoverCheck.cs](../src/PolyKerf/Triangulation/CoverCheck.cs).
+`Clipper.Triangulate` returns `Success` only after a check of the triangles it made against the paths it was given. The check never looks at the mesh the triangles were cut from. What the triangulation tells it, it checks rather than believes, and it uses integers only. This page shows that a result that passes the check is right. The check itself is code like the rest of the library: it is tested, but not formally verified. It is in [CoverCheck.cs](../src/PolyKerf/Triangulation/CoverCheck.cs).
 
 ## The claim
 
@@ -45,7 +45,7 @@ To prove it, take one line, choose a direction along it, and let $q_1, q_2, \dot
 
 Let $T_1, \dots, T_m$ be the triangles and $\partial T_j$ the outline of $T_j$. Let $P$ be the sum of the outlines of the paths, and $C = \sum_j \partial T_j - sP$.
 
-The check first takes out pairs that cancel. The triangulation suggests them: the two sides of an edge between two triangles, and a side of a triangle that is all of an edge of the paths. The check takes a pair only if each of the two names the other, and if they are the same segment with opposite signs or opposite segments with the same sign. By (a), such a pair adds nothing to $\theta_x(C)$. A wrong suggestion makes the check fail. Everything that isn't in a pair is counted, $[a, b]$ and $[b, a]$ together by (a), and what is left goes through the test of the lemma, line by line.
+The check first takes out pairs that cancel. The triangulation suggests them: the two sides of an edge between two triangles, and a side of a triangle that is all of an edge of the paths. The check takes a pair only if each of the two names the other, and if they are the same segment with opposite signs or opposite segments with the same sign. By (a), such a pair adds nothing to $\theta_x(C)$. A wrong suggestion makes the check fail, and the triangulation then runs it once more without suggestions. Everything that isn't in a pair is counted, $[a, b]$ and $[b, a]$ together by (a), and what is left goes through the test of the lemma, line by line.
 
 So for every point $x$ that is on no edge,
 
@@ -68,5 +68,6 @@ On a line, a direction is divided by the greatest common divisor of its two part
 ## What isn't proven
 
 - That `Triangulate` succeeds on every valid input. When it doesn't, it says so, with `Fail` or `PathsIntersect`, and gives no triangles, never wrong ones.
+- That `NoPolygons` is right. It comes from the mesh, when no triangle is inside the paths or the points don't span an area, and the check doesn't see it.
 - How near the edges the triangles stay when the paths aren't valid, after a repair or with slivers left out. The README gives the limits, and the tests check them on random input at random points.
 - That the triangles are Delaunay wherever they can be. That only affects their shape.

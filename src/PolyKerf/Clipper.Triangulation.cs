@@ -16,16 +16,17 @@ namespace PolyKerf;
 public static partial class Clipper
 {
     /// <summary>Cuts polygons into triangles that use only the polygons' own points.</summary>
-    /// <remarks>If the paths are as described below, a result of <see cref="TriangulateResult.Success"/> is proven
-    /// right. Before it's returned, a check with integers that reads only the paths and the triangles shows that each
-    /// point inside the polygons is in exactly one triangle and each point outside in none. Why the check is enough is
-    /// in docs/triangulation.md in the repository. Other paths also get <see cref="TriangulateResult.Success"/> when
-    /// the check proves that two of their edges cross, or that they wind around some point twice or the wrong way, and
-    /// the triangles then cover them nearly, as follows. Edges may cross by up to two units, since the result of a
-    /// union can have such edges after rounding. One of them is then led through the end of the other. Where the
-    /// polygons overlap or wind the wrong way, a region whose every point is less than two units from an edge, as
-    /// repaired, is covered once or left out. If the result is <see cref="TriangulateResult.PathsIntersect"/>, a union
-    /// with <see cref="FillRule.NonZero"/> removes the rest.</remarks>
+    /// <remarks>Before it returns <see cref="TriangulateResult.Success"/>, an exact check with integers compares the
+    /// triangles with the paths. For paths as described below, a result that passes it has each point inside the
+    /// polygons in exactly one triangle and each point outside in none, as docs/triangulation.md in the repository
+    /// shows. The check is tested, but not formally verified. Other paths also get
+    /// <see cref="TriangulateResult.Success"/> when the check shows that two of their edges cross, or that they wind
+    /// around some point twice or the wrong way, and the triangles then cover them nearly, as follows. Edges may cross
+    /// by up to two units, since the result of a union can have such edges after rounding. One of them is then led
+    /// through the end of the other. Where the polygons overlap or wind the wrong way, a region whose every point is
+    /// less than two units from an edge, as repaired, is covered once or left out. If the result is
+    /// <see cref="TriangulateResult.PathsIntersect"/>, a union with <see cref="FillRule.NonZero"/> removes the
+    /// rest.</remarks>
     /// <param name="paths">The polygons. Outers may be wound either way, but all the same way, with their holes the other
     /// way. They may touch, but not cross themselves or each other.</param>
     /// <param name="solution">Receives the triangles, each with a positive <see cref="Area(Path64)"/>, whichever way the
@@ -45,12 +46,11 @@ public static partial class Clipper
 
     /// <summary>Cuts polygons into triangles that use only the polygons' own points, rounded to the kept
     /// decimals.</summary>
-    /// <remarks>If the paths, rounded to the kept decimals, are as described below, a result of
-    /// <see cref="TriangulateResult.Success"/> is proven right, as for
-    /// <see cref="Triangulate(Paths64, out Paths64, bool)"/>. Edges may cross by up to two units of the last decimal
-    /// that's kept, since the result of a union can have such edges after rounding. One of them is then led through the
-    /// end of the other. If the result is <see cref="TriangulateResult.PathsIntersect"/>, a union with
-    /// <see cref="FillRule.NonZero"/> removes the crossings.</remarks>
+    /// <remarks>The result is checked as by <see cref="Triangulate(Paths64, out Paths64, bool)"/>, against the paths
+    /// rounded to the kept decimals. Edges may cross by up to two units of the last decimal that's kept, since the
+    /// result of a union can have such edges after rounding. One of them is then led through the end of the other. If
+    /// the result is <see cref="TriangulateResult.PathsIntersect"/>, a union with <see cref="FillRule.NonZero"/>
+    /// removes the crossings.</remarks>
     /// <param name="paths">The polygons. Outers may be wound either way, but all the same way, with their holes the other
     /// way. They may touch, but not cross themselves or each other.</param>
     /// <param name="decimalPlaces">The number of decimals to keep, from -8 to 8.</param>

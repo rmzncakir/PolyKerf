@@ -59,14 +59,15 @@ internal sealed partial class Triangulator(bool useDelaunay)
 
         result = PickTriangles(paths, solution);
 
-        // The mesh doesn't vouch for itself. What's returned is proven from the paths and the triangles alone.
+        // The mesh doesn't vouch for itself. What's returned is checked against the paths, and so is anything the mesh tells
+        // the check.
         if (result == TriangulateResult.Success && !IsProven(paths, solution)) result = TriangulateResult.Fail;
         if (result != TriangulateResult.Success) solution.Clear();
 
         return result;
     }
 
-    /// <summary>Whether the triangles are proven to cover the polygons, or the polygons proven not to be valid input. Only
+    /// <summary>Whether the triangles are shown to cover the polygons, or the polygons shown not to be valid input. Only
     /// then may they be covered nearly, as after a repair or with slivers left out.</summary>
     private bool IsProven(Paths64 paths, Paths64 triangles)
     {
@@ -78,8 +79,14 @@ internal sealed partial class Triangulator(bool useDelaunay)
             return true;
         }
 
-        return _wrongFace >= 0 && CoverCheck.WindsWrong(paths, _points[_mesh.Origin(_wrongFace)],
-            _points[_mesh.End(_wrongFace)], _points[_mesh.Apex(_wrongFace)]);
+        if (_wrongFace >= 0 && CoverCheck.WindsWrong(paths, _points[_mesh.Origin(_wrongFace)],
+            _points[_mesh.End(_wrongFace)], _points[_mesh.Apex(_wrongFace)]))
+        {
+            return true;
+        }
+
+        // in case a pair was wrong, though none has been
+        return CoverCheck.Covers(paths, triangles);
     }
 
     /// <summary>Tells the check which sides of the triangles, and which edges of the paths, cancel each other: the two sides
