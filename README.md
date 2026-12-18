@@ -26,7 +26,7 @@ The two units are measured from the edges as repaired, and a repair can move an 
 
 ### Thin holes and islands
 
-The original can fill a triangular hole, or drop a triangular island, that touches the edge around it at a corner, if an edge of the input goes through it or rounding has moved another corner of that edge into it. That happened to 172 of 10,000,000 random inputs of crossing polygons with 4 decimals. In a small example the area became 406 instead of 351. PolyKerf keeps such a triangle if more of its area belongs there than not. With more than 50 edges through it, it does what the original does.
+The original can fill a triangular hole, or drop a triangular island, that touches the edge around it at a corner, if an edge of the input goes through it or rounding has moved another corner of that edge into it. That happened to 171 of 10,000,000 random inputs of crossing polygons with 4 decimals. In a small example the area became 406 instead of 351. PolyKerf keeps such a triangle if more of its area belongs there than not. With more than 50 edges through it, it does what the original does.
 
 Far from the origin the same can happen to a larger hole. Past about 10^8, rounding or the original's test for crossings, made with doubles, can turn a corner that touches an edge of the same ring into a crossing, and the hole is then filled. In 1,000,000 random inputs with 4 decimals, scaled so that the coordinates reach 2·10^15, the area changed with the scale in 163 with the original and in none with PolyKerf. Scaled to 2·10^12 it was 10 and none, and to 2·10^8 it was 11 and one, which the original has too. A triangle more than 2^40 across and narrower than 2^20 is left to the original's rule.
 
