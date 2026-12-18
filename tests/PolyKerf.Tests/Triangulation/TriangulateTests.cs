@@ -217,6 +217,17 @@ public class TriangulateTests
         }
     }
 
+    /// <summary>A thin triangle wound the wrong way is left out, while a path with no inside runs through its middle. From
+    /// a random input.</summary>
+    [Fact]
+    public void Sliver_with_a_flat_path_through_it_is_left_out()
+    {
+        Paths64 paths = Make([(4, 6), (0, 6), (0, 5), (5, 1), (4, 4), (4, 5)], [(7, 1), (7, 5), (7, 5)], [(8, 3), (8, 2), (5, 2)]);
+
+        Assert.Equal(TriangulateResult.Success, Clipper.Triangulate(paths, out Paths64 triangles));
+        Assert.Equal(Clipper.Area(paths[0]), Clipper.Area(triangles));
+    }
+
     /// <summary>Repairs don't add up: each is measured from where the edge was in the beginning.</summary>
     [Fact]
     public void Points_can_not_drag_an_edge_away()

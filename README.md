@@ -18,7 +18,7 @@ A coordinate or a distance that isn't a number, or is too large, throws an `Argu
 
 ### Triangulation
 
-Clipper2 3.0 has none: its authors removed it because it wasn't ready for release. The one in version 2.0 reported success but covered the wrong area for 2.2% of 100,000 generated parts with holes, and never ended on some other input. `Triangulate` keeps its signature, but it is a constrained Delaunay triangulation of PolyKerf's own. A result of `Success` has passed an exact check that the triangles cover the polygons once. Each triangle has a positive `Area`, whichever way the polygons are wound. The values of `TriangulateResult` start with a capital letter, like those of the other enums: `Success` in place of `success`.
+Clipper2 3.0 has none: its authors removed it because it wasn't ready for release. The one in version 2.0 reported success but covered the wrong area for 2.2% of 100,000 generated parts with holes, and never ended on some other input. `Triangulate` keeps its signature, but it is a constrained Delaunay triangulation of PolyKerf's own. Before it returns `Success`, it proves that the triangles cover the polygons once: a check with integers, which reads only the paths and the triangles, shows that every point inside is in exactly one triangle and every point outside in none. This holds for paths whose edges don't cross and that wind around their inside once, all the same way, which is what `Triangulate` asks for. The proof is in [docs/triangulation.md](docs/triangulation.md). Other paths also get `Success` when the check proves that two of their edges cross, or that they wind around some point twice or the wrong way, and the triangles then cover them as described below. Each triangle has a positive `Area`, whichever way the polygons are wound. The values of `TriangulateResult` start with a capital letter, like those of the other enums: `Success` in place of `success`.
 
 After rounding, the result of `Union` can have edges that cross by up to two units of the last kept decimal, 0.0002 with 4 decimals. `Triangulate` leads one of them through the end of the other and leaves out slivers that rounding turned inside out. Where polygons still overlap or wind the wrong way, it covers that region once, or leaves it out, if every point of it is less than two units from an edge. Anything wider gives `PathsIntersect` and no triangles. Call `Union` on the paths first, or once more if they already come from one. That was needed for 2 of 400,000 random unions, and one more `Union` was enough for both. Beyond about 2^58, after scaling, the result of `Union` itself can cross much deeper, as in the original, and `Triangulate` refuses it.
 
@@ -52,7 +52,7 @@ The functions of `Clipper` and `Minkowski` keep nothing between calls and leave 
 `dotnet test` runs everything. The test inputs in `tests/data` come from Clipper2. Three more checks use random input:
 
 - The results of clipping, offsetting and the other path functions must match those of the original C++ version point for point. Where a union or another clipping operation gives something else, an exact check with integers must show that PolyKerf's result is the right one. This needs the [C++ reference build](https://github.com/rmzncakir/PolyKerf/blob/main/tests/oracle/README.md) and is skipped without it.
-- Triangles must cover their polygons exactly once. This is proved with integers only, without using the triangulation's own check.
+- Triangles must cover their polygons exactly once. This is proved with integers only, by a check written apart from the one in the library.
 - Areas must match a separate calculation made with [NetTopologySuite](https://github.com/NetTopologySuite/NetTopologySuite) (BSD-3-Clause), which only the tests depend on, as far as rounding can move the edges. That includes an input edge that goes there and back on one line: as in the original, it can come out as a sliver up to about one and a half units wide. In 5,000,000 random inputs with 4 decimals and 5,000,000 on a grid of whole units, no area was off by more.
 
 `POLYKERF_RANDOM_SETS` (clipping), `POLYKERF_OFFSET_SETS` (offsetting), `POLYKERF_MINKOWSKI_SETS` (Minkowski sums and differences), `POLYKERF_TRIANGLE_SETS` (triangulation), `POLYKERF_AREA_SETS` (areas) and `POLYKERF_PARTS_SETS` (unions of the differences of convex parts) set how many random inputs are used.
@@ -66,9 +66,9 @@ The functions of `Clipper` and `Minkowski` keep nothing between calls and leave 
 | Minkowski difference of two gears of 50 points | 86.5 ms | 43.8 ms |
 | Offset of 1,891 points in two groups by 2^42 | 1.86 s | 0.77 s |
 | Offset of a gear of 200 points with four holes of 16 | 825 µs | 389 µs |
-| Triangulation of the same gear | 185 µs | 104 µs |
+| Triangulation of the same gear | 184 µs | 118 µs |
 
-The two offsets of 1,891 points don't give the same result, for the reasons under [Other behaviour](#other-behaviour). In the other cases the benchmark checks that both cover the same region.
+The time of the triangulation includes the check that proves its result, about a tenth of it. The two offsets of 1,891 points don't give the same result, for the reasons under [Other behaviour](#other-behaviour). In the other cases the benchmark checks that both cover the same region.
 
 ### Many overlapping polygons
 

@@ -24,6 +24,8 @@ internal sealed partial class Triangulator(bool useDelaunay)
     private Point64[] _points = [];
     private long _stepsLeft;
     private long _checksLeft;
+    private int _wrongFace = -1; // a half-edge of a face that the polygons wind around more than once, or the wrong way
+    private readonly List<int> _picked = []; // for each triangle of the solution, the half-edge it starts with
 
     /// <summary>The number of steps taken, for the tests.</summary>
     internal long Steps => MaxSteps - _stepsLeft + MaxChecks - _checksLeft + _mesh.Swaps;
@@ -57,9 +59,69 @@ internal sealed partial class Triangulator(bool useDelaunay)
 
         result = PickTriangles(paths, solution);
 
+        // The mesh doesn't vouch for itself. What's returned is proven from the paths and the triangles alone.
+        if (result == TriangulateResult.Success && !IsProven(paths, solution)) result = TriangulateResult.Fail;
         if (result != TriangulateResult.Success) solution.Clear();
 
         return result;
+    }
+
+    /// <summary>Whether the triangles are proven to cover the polygons, or the polygons proven not to be valid input. Only
+    /// then may they be covered nearly, as after a repair or with slivers left out.</summary>
+    private bool IsProven(Paths64 paths, Paths64 triangles)
+    {
+        if (CoverCheck.Covers(paths, triangles, GetPairs(paths))) return true;
+
+        if (_crossing is var (first, second) && CoverCheck.Cross(paths, _points[_segments[first].From],
+            _points[_segments[first].To], _points[_segments[second].From], _points[_segments[second].To]))
+        {
+            return true;
+        }
+
+        return _wrongFace >= 0 && CoverCheck.WindsWrong(paths, _points[_mesh.Origin(_wrongFace)],
+            _points[_mesh.End(_wrongFace)], _points[_mesh.Apex(_wrongFace)]);
+    }
+
+    /// <summary>Tells the check which sides of the triangles, and which edges of the paths, cancel each other: the two sides
+    /// of an edge of the mesh, and a side with the edge of the input it's all of.</summary>
+    private int[] GetPairs(Paths64 paths)
+    {
+        int sides = 3 * _picked.Count, count = sides;
+
+        foreach (Path64 path in paths) count += path.Count;
+
+        var pairs = new int[count];
+        var sideOf = new int[_mesh.HalfEdgeCount];
+
+        Array.Fill(pairs, -1);
+        Array.Fill(sideOf, -1);
+
+        // the first side of a triangle is the half-edge it was picked by, and the others follow
+        for (int t = 0; t < _picked.Count; t++)
+        {
+            for (int k = 0, h = _picked[t]; k < 3; k++, h = _mesh.Next(h)) sideOf[h] = (3 * t) + k;
+        }
+
+        for (int t = 0; t < _picked.Count; t++)
+        {
+            for (int k = 0, h = _picked[t]; k < 3; k++, h = _mesh.Next(h))
+            {
+                int i = (3 * t) + k, first = _firstPiece[h >> 1];
+
+                if (sideOf[h ^ 1] >= 0)
+                {
+                    pairs[i] = sideOf[h ^ 1];
+                }
+                else if (first >= 0 && _pieces[first] is { Next: < 0 } piece &&
+                    _segments[piece.Segment] == (piece.From, piece.To))
+                {
+                    int edge = sides + _segmentEdges[piece.Segment];
+                    (pairs[i], pairs[edge]) = (edge, i);
+                }
+            }
+        }
+
+        return pairs;
     }
 
     /// <summary>Takes the triangles that the polygons wind around, and checks exactly that they're the right ones.</summary>
@@ -73,6 +135,8 @@ internal sealed partial class Triangulator(bool useDelaunay)
 
         int[] windings = GetWindings();
         int inside = expected < 0 ? -1 : 1;
+
+        _picked.Capacity = windings.Length / 3;
 
         for (int h = 0; h < windings.Length; h++)
         {
@@ -90,7 +154,10 @@ internal sealed partial class Triangulator(bool useDelaunay)
             actual += area * windings[h];
 
             if (windings[h] * inside > 0)
+            {
                 solution.Add([_points[_mesh.Origin(h)], _points[_mesh.Origin(h1)], _points[_mesh.Origin(h2)]]);
+                _picked.Add(h);
+            }
         }
 
         if (actual != expected) return TriangulateResult.Fail;
@@ -115,7 +182,10 @@ internal sealed partial class Triangulator(bool useDelaunay)
         {
             int h1 = _mesh.Next(h), h2 = _mesh.Next(h1);
 
-            if (!IsWrong(h) || h > h1 || h > h2 || IsThinFrom(h) || IsThinFrom(h1) || IsThinFrom(h2)) continue;
+            if (!IsWrong(h) || h > h1 || h > h2) continue;
+
+            if (_wrongFace < 0) _wrongFace = h;
+            if (IsThinFrom(h) || IsThinFrom(h1) || IsThinFrom(h2)) continue;
 
             // relative to a corner, for the sake of accuracy
             Point64 origin = _points[_mesh.Origin(h)];

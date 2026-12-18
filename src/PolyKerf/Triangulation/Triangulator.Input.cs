@@ -10,13 +10,19 @@ internal sealed partial class Triangulator
     {
         var all = new List<Point64>();
         var ends = new List<int>(); // where each path ends in the list
+        var firsts = new List<int>(); // where each path begins among the points of all paths, the flat ones too
+        int first = 0;
 
         foreach (Path64 path in paths)
         {
-            if (IsFlat(path)) continue;
+            if (!IsFlat(path))
+            {
+                all.AddRange(path);
+                ends.Add(all.Count);
+                firsts.Add(first);
+            }
 
-            all.AddRange(path);
-            ends.Add(all.Count);
+            first += path.Count;
         }
 
         Point64[] sorted = [.. all];
@@ -39,16 +45,20 @@ internal sealed partial class Triangulator
 
         Array.Resize(ref sorted, count);
         _points = sorted;
+        _segments.Capacity = _segmentEdges.Capacity = all.Count;
         int start = 0;
 
-        foreach (int end in ends)
+        for (int n = 0; n < ends.Count; n++)
         {
-            for (int i = start, previous = end - 1; i < end; previous = i++)
+            for (int i = start, previous = ends[n] - 1; i < ends[n]; previous = i++)
             {
-                if (indices[previous] != indices[i]) _segments.Add((indices[previous], indices[i]));
+                if (indices[previous] == indices[i]) continue;
+
+                _segments.Add((indices[previous], indices[i]));
+                _segmentEdges.Add(firsts[n] + i - start);
             }
 
-            start = end;
+            start = ends[n];
         }
     }
 

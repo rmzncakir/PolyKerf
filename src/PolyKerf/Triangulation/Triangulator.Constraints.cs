@@ -11,6 +11,7 @@ internal sealed partial class Triangulator
     private const double MaxRepair = 2;
 
     private readonly List<(int From, int To)> _segments = [];
+    private readonly List<int> _segmentEdges = []; // where each segment is among the edges of all paths, as the check counts them
     private readonly List<Piece> _pieces = [];
     private readonly Stack<Piece> _waiting = new();
     private readonly List<int> _crossed = [];
@@ -18,6 +19,7 @@ internal sealed partial class Triangulator
     private readonly List<int> _right = [];
     private int[] _firstPiece = [];
     private Int128 _repairedArea; // twice what the repairs added to the polygons
+    private (int First, int Second)? _crossing; // two segments that cross, found by the first repair
 
     /// <summary>A segment, or the part of it between two points it passes through.</summary>
     /// <param name="Segment">The index of the whole segment.</param>
@@ -163,6 +165,11 @@ internal sealed partial class Triangulator
         }
 
         if (point < 0) return false;
+
+        int fixedPiece = _firstPiece[crossed >> 1];
+
+        // Before the first repair every piece lies on its segment, so these two segments of the input cross.
+        if (_crossing is null && fixedPiece >= 0) _crossing = (piece.Segment, _pieces[fixedPiece].Segment);
 
         if (!splitsOther)
         {
