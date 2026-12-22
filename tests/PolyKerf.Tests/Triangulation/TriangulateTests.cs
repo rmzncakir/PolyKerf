@@ -101,6 +101,46 @@ public class TriangulateTests
         }
     }
 
+    /// <summary>The check finds everything by itself if it isn't told, or told wrongly, what cancels. That would only show in
+    /// the time it takes.</summary>
+    [Theory]
+    [MemberData(nameof(Polygons))]
+    public void Check_is_told_all_that_cancels(string name, int count, Paths64 paths)
+    {
+        Assert.NotEmpty(name);
+
+        foreach (Paths64 placed in Place(paths))
+        {
+            var triangles = new Paths64();
+            var triangulator = new Triangulator(useDelaunay: true);
+
+            Assert.Equal(TriangulateResult.Success, triangulator.Execute(placed, triangles));
+            Assert.Equal(count, triangles.Count);
+
+            int[] pairs = triangulator.GetPairs(placed);
+            Assert.True(CoverCheck.Covers(placed, triangles, pairs));
+
+            // a side is all of another one or of an edge, or there's nothing that cancels it
+            (Point64 From, Point64 To)[] sides = [.. triangles.SelectMany(GetEdges)];
+            HashSet<(Point64, Point64)> others = [.. sides.Select(side => (side.To, side.From)),
+                .. placed.SelectMany(GetEdges), .. placed.SelectMany(GetEdges).Select(edge => (edge.To, edge.From))];
+            Assert.Equal(sides.Select(others.Contains), pairs.Take(sides.Length).Select(pair => pair >= 0));
+        }
+
+        static IEnumerable<(Point64 From, Point64 To)> GetEdges(Path64 path) =>
+            path.Select((pt, i) => (pt, path[(i + 1) % path.Count]));
+    }
+
+    /// <summary>With one list for both, the triangles change the paths before they're compared with them.</summary>
+    [Fact]
+    public void Triangles_that_do_not_pass_the_check_are_not_returned()
+    {
+        Paths64 paths = Make(Square(0, 100));
+
+        Assert.Equal(TriangulateResult.Fail, new Triangulator(useDelaunay: true).Execute(paths, paths));
+        Assert.Empty(paths);
+    }
+
     [Fact]
     public void Two_holes_in_a_quadrilateral_stay_empty()
     {
@@ -183,14 +223,20 @@ public class TriangulateTests
     [InlineData(100, false)]
     public void Edges_may_cross_by_two_units(int depth, bool isFine)
     {
-        Paths64 paths = Make([(0, 0), (10_000, 0), (10_000, 5_000), (0, 5_000)], [(2_000, -5_000), (8_000, -5_000), (5_000, depth)]);
+        AssertRepaired(Make([(20_000, 70_000), (30_000, 70_000), (30_000, 75_000), (20_000, 75_000)],
+            [(22_000, 65_000), (28_000, 65_000), (25_000, 70_000 + depth)]), isFine);
+    }
 
-        TriangulateResult result = Clipper.Triangulate(paths, out Paths64 triangles);
-
-        Assert.Equal(isFine ? TriangulateResult.Success : TriangulateResult.PathsIntersect, result);
-        Assert.Equal(isFine, triangles.Count > 0);
-
-        if (isFine) Assert.Null(TriangleCover.FindErrorBeyond(paths, triangles, 2.01, new Random(1)));
+    /// <summary>The same with an edge that rises by 3 for each 4 it goes right. The tip of the other polygon is beyond its
+    /// middle, by 1.4, 2 and 2.2 units.</summary>
+    [Theory]
+    [InlineData(-1, 1, true)]
+    [InlineData(-2, 1, true)]
+    [InlineData(-1, 2, false)]
+    public void Slanted_edges_may_cross_by_two_units(int x, int y, bool isFine)
+    {
+        AssertRepaired(Make([(0, 0), (8_000, 6_000), (5_000, 10_000), (-3_000, 4_000)],
+            [(4_600, -2_800), (9_400, 800), (4_000 + x, 3_000 + y)]), isFine);
     }
 
     /// <summary>A strip of the given width lies on the edge of a square, once more or the wrong way.</summary>
@@ -210,12 +256,63 @@ public class TriangulateTests
             ([square, [.. Enumerable.Reverse(strip)]], 1_000.0 * 1_000),
         })
         {
-            TriangulateResult result = Clipper.Triangulate(paths, out Paths64 triangles);
+            foreach (Paths64 placed in Place(paths))
+            {
+                TriangulateResult result = Clipper.Triangulate(placed, out Paths64 triangles);
+
+                Assert.Equal(isFine ? TriangulateResult.Success : TriangulateResult.PathsIntersect, result);
+                Assert.Equal(isFine ? area : 0, Clipper.Area(triangles));
+            }
+        }
+    }
+
+    public static TheoryData<string, bool, Paths64> Overlaps => new()
+    {
+        { "2.8 wide and slanted", true, Make([(0, 0), (1_000, 1_000), (998, 1_002), (-2, 2)]) },
+        { "4.2 wide and slanted", false, Make([(0, 0), (1_000, 1_000), (997, 1_003), (-3, 3)]) },
+        { "3 wide and short", true, Make(Square(0, 3)) },
+        { "6 wide and short", false, Make(Square(0, 6)) },
+        { "a triangle 3 high", true, Make([(0, 0), (1_000, 0), (300, 3)]) },
+        { "a triangle 9 high", false, Make([(0, 0), (1_000, 0), (300, 9)]) },
+        { "3 wide with many points", true, Make(Band(3)) },
+        { "6 wide with many points", false, Make(Band(6)) },
+        { "4 wide with a corner of each in the middle", true, Make([(0, 0), (4, 0), (2, 2)], [(4, 0), (4, 4), (2, 2)],
+            [(4, 4), (0, 4), (2, 2)], [(0, 4), (0, 0), (2, 2)]) },
+    };
+
+    /// <summary>What's covered twice has to be thin, wherever its points are and whichever way it lies.</summary>
+    [Theory]
+    [MemberData(nameof(Overlaps))]
+    public void Overlap_is_covered_once_only_if_it_is_thin(string name, bool isFine, Paths64 paths)
+    {
+        Assert.NotEmpty(name);
+        double area = Clipper.Area(paths) + 1_000_000;
+
+        foreach (Paths64 placed in Place([.. paths, .. paths, .. Make(Square(2_000, 3_000))]))
+        {
+            TriangulateResult result = Clipper.Triangulate(placed, out Paths64 triangles);
 
             Assert.Equal(isFine ? TriangulateResult.Success : TriangulateResult.PathsIntersect, result);
             Assert.Equal(isFine ? area : 0, Clipper.Area(triangles));
         }
     }
+
+    /// <summary>Their areas add up to nothing, which counts as positive.</summary>
+    [Fact]
+    public void Of_two_opposite_slivers_the_one_that_turns_left_is_covered()
+    {
+        Path64 left = [new(0, 0), new(1_000, 0), new(300, 3)], right = [new(0, 100), new(300, 103), new(1_000, 100)];
+
+        foreach (Paths64 paths in Place([left, right]))
+        {
+            Assert.Equal(TriangulateResult.Success, Clipper.Triangulate(paths, out Paths64 triangles));
+            Assert.Equal(paths.Find(path => Clipper.Area(path) > 0)!.ToHashSet(), Assert.Single(triangles).ToHashSet());
+        }
+    }
+
+    // with a point every two units on both long sides
+    private static (long X, long Y)[] Band(int width) =>
+        [.. Enumerable.Range(0, 40).Select(i => (2L * i, 0L)), .. Enumerable.Range(0, 40).Select(i => (78L - (2 * i), (long)width))];
 
     /// <summary>A thin triangle wound the wrong way is left out, while a path with no inside runs through its middle. From
     /// a random input.</summary>
@@ -263,8 +360,12 @@ public class TriangulateTests
     public void Polygons_that_cross_or_overlap_are_refused(string name, Paths64 paths)
     {
         Assert.NotEmpty(name);
-        Assert.Equal(TriangulateResult.PathsIntersect, Clipper.Triangulate(paths, out Paths64 triangles));
-        Assert.Empty(triangles);
+
+        foreach (Paths64 placed in Place(paths))
+        {
+            Assert.Equal(TriangulateResult.PathsIntersect, Clipper.Triangulate(placed, out Paths64 triangles));
+            Assert.Empty(triangles);
+        }
     }
 
     public static TheoryData<string, Paths64> Empty => new()
@@ -373,6 +474,16 @@ public class TriangulateTests
         static int Gcd(int a, int b) => b == 0 ? a : Gcd(b, a % b);
     }
 
+    /// <summary>With nothing in the way, finding each edge is all there is to count.</summary>
+    [Fact]
+    public void Finding_an_edge_counts_as_a_step()
+    {
+        var triangulator = new Triangulator(useDelaunay: true);
+
+        Assert.Equal(TriangulateResult.Success, triangulator.Execute(Make([(0, 0), (10, 0), (0, 10)]), []));
+        Assert.InRange(triangulator.Steps, 3, 12);
+    }
+
     /// <summary>Shapes on which simple ways to connect the points, or to put in the edges, take a number of steps that grows
     /// with the square of the number of points.</summary>
     [Theory]
@@ -468,11 +579,38 @@ public class TriangulateTests
         }
     }
 
+    private static void AssertRepaired(Paths64 paths, bool isFine)
+    {
+        foreach (Paths64 placed in Place(paths))
+        {
+            var triangles = new Paths64();
+            var triangulator = new Triangulator(useDelaunay: true);
+
+            Assert.Equal(isFine ? TriangulateResult.Success : TriangulateResult.PathsIntersect, triangulator.Execute(placed, triangles));
+            Assert.Equal(isFine ? 1 : 0, triangulator.Repairs);
+            Assert.Equal(isFine, triangles.Count > 0);
+
+            if (isFine) Assert.Null(TriangleCover.FindErrorBeyond(placed, triangles, 2.01, new Random(1)));
+        }
+    }
+
     private static void AssertCovered(Paths64 paths, bool useDelaunay, int count)
     {
         Assert.Equal(TriangulateResult.Success, Clipper.Triangulate(paths, out Paths64 triangles, useDelaunay));
         Assert.Null(TriangleCover.FindError(paths, triangles));
         Assert.Equal(count, triangles.Count);
+    }
+
+    // turned by each quarter, and the mirror images of these
+    private static IEnumerable<Paths64> Place(Paths64 paths)
+    {
+        Func<Point64, Point64>[] places =
+        [
+            pt => pt, pt => new(-pt.Y, pt.X), pt => new(-pt.X, -pt.Y), pt => new(pt.Y, -pt.X),
+            pt => new(pt.X, -pt.Y), pt => new(pt.Y, pt.X), pt => new(-pt.X, pt.Y), pt => new(-pt.Y, -pt.X),
+        ];
+
+        return places.Select(place => new Paths64(paths.Select(path => new Path64(path.Select(place)))));
     }
 
     private static (long X, long Y)[] Square(long from, long to) => [(from, from), (to, from), (to, to), (from, to)];

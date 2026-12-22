@@ -91,7 +91,8 @@ internal sealed partial class Triangulator(bool useDelaunay)
 
     /// <summary>Tells the check which sides of the triangles, and which edges of the paths, cancel each other: the two sides
     /// of an edge of the mesh, and a side with the edge of the input it's all of.</summary>
-    private int[] GetPairs(Paths64 paths)
+    /// <remarks>A wrong or missing pair only makes the check slower, so the tests look at them too.</remarks>
+    internal int[] GetPairs(Paths64 paths)
     {
         int sides = 3 * _picked.Count, count = sides;
 
