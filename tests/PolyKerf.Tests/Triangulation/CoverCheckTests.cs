@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Xunit;
@@ -37,17 +38,55 @@ public class CoverCheckTests
         Assert.False(CoverCheck.Covers([Square], halves, [0, 8, 3, 2, 9, 6, 5, -1, 1, 4]));
         Assert.False(CoverCheck.Covers([Square], halves, [7, 8, 3, 2, 9, 6, 5, 0, 1]));
 
+        // one past the last
+        Assert.False(CoverCheck.Covers([Square], halves, [10, 8, 3, 2, 9, 6, 5, -1, 1, 4]));
+
         // pairs must name each other: three sides of the last triangle name edges of the square that don't name them
         Assert.False(CoverCheck.Covers([Square], [Lower, Upper, Lower], [-1, -1, 3, 2, -1, -1, 9, 10, 11, -1, -1, -1, -1]));
 
         // two sides that run the same way don't cancel, even with nothing else to count
         Assert.False(CoverCheck.Covers([], [Lower, Lower], [3, 4, 5, 0, 1, 2]));
 
+        // sides that follow each other, so that only one end is the same
+        Assert.False(CoverCheck.Covers([], halves, [1, 0, 3, 2, 5, 4]));
+
+        // two triangles that touch at a corner, where a side of each is paired with the other's edge from there
+        Paths64 touching = [Lower, Make((0, 0), (-10, 0), (-10, -10))];
+        Assert.True(CoverCheck.Covers(touching, touching, [7, 8, 6, 10, 11, 9, 2, 0, 1, 5, 3, 4]));
+        Assert.False(CoverCheck.Covers(touching, touching, [10, 8, 6, 7, 11, 9, 2, 3, 1, 5, 0, 4]));
+
         // Nor do a side and an edge that run opposite ways but count opposite ways too: the first path turns the other way
         // from the area of both.
         Paths64 paths = [Make((0, 0), (10, 10), (10, 0)), Make((20, 0), (40, 0), (40, 20), (20, 20))];
         Paths64 triangles = [Lower, Make((20, 0), (40, 0), (40, 20)), Make((20, 0), (40, 20), (20, 20))];
         Assert.False(CoverCheck.Covers(paths, triangles, [9, 11, 10, 13, 14, 6, 5, 15, 12, 0, 2, 1, 8, 3, 4, 7]));
+    }
+
+    /// <summary>Two edges of the paths may be a pair too, like the one two squares share.</summary>
+    [Fact]
+    public void Edges_of_the_paths_can_cancel_each_other()
+    {
+        Path64 right = Make((10, 0), (20, 0), (20, 10), (10, 10)), far = Make((30, 0), (40, 0), (40, 10));
+        Paths64 triangles = [Lower, Upper, Make((10, 0), (20, 0), (20, 10)), Make((10, 0), (20, 10), (10, 10))];
+
+        // the shared edge is the third of the square, and the first of the other, from its last point
+        Assert.True(CoverCheck.Covers([Square, right], triangles, MakePairs(20, 14, 16)));
+        Assert.True(CoverCheck.Covers([right, Square], triangles, MakePairs(20, 12, 18)));
+        Assert.True(CoverCheck.Covers([far, right, Square], [.. triangles, far], MakePairs(26, 18, 24)));
+        Assert.True(CoverCheck.Covers([far, Square, right], [.. triangles, far], MakePairs(26, 20, 22)));
+
+        // others, and the same edge twice
+        Assert.False(CoverCheck.Covers([Square, right], triangles, MakePairs(20, 14, 17)));
+        Assert.False(CoverCheck.Covers([Square, Square], [Lower, Upper, Lower, Upper], MakePairs(20, 14, 18)));
+    }
+
+    /// <summary>The triangle's top is moved so that its sides start and end as far along their lines as the polygon's edges
+    /// do, and only the directions of the lines tell them apart.</summary>
+    [Fact]
+    public void Lines_that_differ_in_direction_only_are_not_the_same()
+    {
+        Assert.False(CoverCheck.Covers([Make((0, 0), (4, 0), (2, 2))], [Make((0, 0), (4, 0), (2, 1))]));
+        Assert.False(CoverCheck.Covers([Make((0, 0), (1, 1), (0, 4))], [Make((0, 0), (1, 2), (0, 4))]));
     }
 
     public static TheoryData<string, Paths64> Wrong => new()
@@ -144,6 +183,7 @@ public class CoverCheckTests
         // a point on the inside of another edge, and edges along one line
         Paths64 touching = [Square, Make((5, 0), (8, -5), (2, -5))];
         Assert.False(CoverCheck.Cross(touching, new(0, 0), new(10, 0), new(2, -5), new(5, 0)));
+        Assert.False(CoverCheck.Cross(touching, new(2, -5), new(5, 0), new(0, 0), new(10, 0)));
         Paths64 along = [Square, Make((5, 0), (15, 0), (15, -5))];
         Assert.False(CoverCheck.Cross(along, new(0, 0), new(10, 0), new(5, 0), new(15, 0)));
     }
@@ -175,6 +215,67 @@ public class CoverCheckTests
         Paths64 turned = [.. twice.Select(Reverse)];
         Assert.True(CoverCheck.WindsWrong(turned, new(2, 2), new(8, 2), new(8, 8)));
         Assert.False(CoverCheck.WindsWrong(turned, new(0, 0), new(2, 2), new(10, 0)));
+
+        // an empty path, and areas that cancel, which count as positive
+        Assert.True(CoverCheck.WindsWrong([.. twice, []], new(2, 2), new(8, 2), new(8, 8)));
+        Paths64 both = [Square, Make((20, 0), (20, 10), (30, 10), (30, 0))];
+        Assert.False(CoverCheck.WindsWrong(both, new(0, 0), new(10, 0), new(10, 10)));
+        Assert.True(CoverCheck.WindsWrong(both, new(20, 0), new(30, 0), new(30, 10)));
+    }
+
+    /// <summary>On a coarse grid, the middle is often level with points of the paths. The angles the edges turn through, seen
+    /// from the middle, give the same winding number another way.</summary>
+    [Fact]
+    public void Winding_agrees_with_the_angles()
+    {
+        var random = new Random(1);
+        int compared = 0, wrong = 0;
+
+        for (int round = 0; round < 5_000; round++)
+        {
+            Paths64 paths = [MakeRandom(5), MakeRandom(4)];
+            Path64 triangle = MakeRandom(3);
+            long x = triangle.Sum(pt => pt.X), y = triangle.Sum(pt => pt.Y);
+            double angle = 0, area = 0;
+            bool isOnEdge = false;
+
+            foreach (Path64 path in paths)
+            {
+                for (int i = 0; i < path.Count; i++)
+                {
+                    Point64 p = path[i], q = path[(i + 1) % path.Count];
+                    long px = (3 * p.X) - x, py = (3 * p.Y) - y, qx = (3 * q.X) - x, qy = (3 * q.Y) - y;
+                    long cross = (px * qy) - (py * qx), dot = (px * qx) + (py * qy);
+
+                    isOnEdge |= cross == 0 && dot <= 0;
+                    angle += Math.Atan2(cross, dot);
+                    area += (p.X * q.Y) - (p.Y * q.X);
+                }
+            }
+
+            if (isOnEdge) continue;
+
+            double winding = Math.Round(angle / Math.Tau);
+            bool expected = winding != 0 && winding != (area < 0 ? -1 : 1);
+
+            Assert.True(expected == CoverCheck.WindsWrong(paths, triangle[0], triangle[1], triangle[2]), $"Round {round}");
+            compared++;
+            if (expected) wrong++;
+        }
+
+        Assert.InRange(compared, 3_000, 5_000);
+        Assert.InRange(wrong, 100, 3_000);
+
+        Path64 MakeRandom(int count) =>
+            [.. Enumerable.Range(0, count).Select(_ => new Point64(random.Next(6), random.Next(6)))];
+    }
+
+    // no pairs but one
+    private static int[] MakePairs(int count, int first, int second)
+    {
+        int[] pairs = [.. Enumerable.Repeat(-1, count)];
+        (pairs[first], pairs[second]) = (second, first);
+        return pairs;
     }
 
     private static Path64 Make(params (long X, long Y)[] points) => [.. points.Select(pt => new Point64(pt.X, pt.Y))];
