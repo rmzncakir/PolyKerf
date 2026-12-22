@@ -66,7 +66,7 @@ The functions of `Clipper` and `Minkowski` keep nothing between calls and leave 
 | Minkowski difference of two gears of 50 points | 86.5 ms | 43.8 ms |
 | Offset of 1,891 points in two groups by 2^42 | 1.86 s | 0.77 s |
 | Offset of a gear of 200 points with four holes of 16 | 825 µs | 389 µs |
-| Triangulation of the same gear | 184 µs | 118 µs |
+| Triangulation of the same gear | 190 µs | 103 µs |
 
 The time of the triangulation includes the check of its result, about a tenth of it for this gear. The two offsets of 1,891 points don't give the same result, for the reasons under [Other behaviour](#other-behaviour). In the other cases the benchmark checks that both cover the same region.
 

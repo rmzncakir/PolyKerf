@@ -23,7 +23,6 @@ internal sealed class TriangleMesh
     private readonly bool[] _isOuter;
     private readonly bool[] _isFixed;
     private readonly int[] _outgoing;
-    private readonly Stack<int> _suspects = new();
     private readonly Stack<int> _open = new();
     private readonly long _maxSwaps;
     private long _swapsLeft;
@@ -126,21 +125,17 @@ internal sealed class TriangleMesh
         }
     }
 
-    /// <summary>Makes Delaunay triangles, as far as the fixed edges allow.</summary>
-    public void Improve()
-    {
-        for (int h = 0; h < HalfEdgeCount; h += 2) _suspects.Push(h);
-
-        SwapIllegal();
-    }
-
-    /// <summary>Swaps the marked edges, and those this affects, until every triangle's circle is free of the corners of its
-    /// neighbours. That avoids thin triangles.</summary>
+    /// <summary>Makes Delaunay triangles, as far as the fixed edges allow. Swaps edges until every triangle's circle is free of
+    /// the corners of its neighbours, which avoids thin triangles.</summary>
     /// <remarks>An edge is swapped only if rounding can't have led to it. Each swap then gets closer to the end, so this
     /// can't go round in circles. The limit on their number keeps rare bad input quick, and only costs quality.</remarks>
-    private void SwapIllegal()
+    public void Improve()
     {
-        while (_suspects.TryPop(out int h))
+        var suspects = new Stack<int>(HalfEdgeCount);
+
+        for (int h = 0; h < HalfEdgeCount; h += 2) suspects.Push(h);
+
+        while (suspects.TryPop(out int h))
         {
             int t = h ^ 1;
 
@@ -151,17 +146,13 @@ internal sealed class TriangleMesh
             // most edges fail the quick test, and the exact one is only there in case its rounding goes wrong
             if (!IsInCircle(a, b, c, d) || !IsConvex(a, b, c, d)) continue;
 
-            if (--_swapsLeft < 0)
-            {
-                _suspects.Clear();
-                return;
-            }
+            if (--_swapsLeft < 0) return;
 
             Swap(h);
-            _suspects.Push(_next[h]);
-            _suspects.Push(_next[_next[h]]);
-            _suspects.Push(_next[h ^ 1]);
-            _suspects.Push(_next[_next[h ^ 1]]);
+            suspects.Push(_next[h]);
+            suspects.Push(_next[_next[h]]);
+            suspects.Push(_next[h ^ 1]);
+            suspects.Push(_next[_next[h ^ 1]]);
         }
     }
 
@@ -260,7 +251,6 @@ internal sealed class TriangleMesh
                 int following = _next[rightSide];
                 SetTriangle(top, rightSide, added);
                 _isOuter[rightSide] = false;
-                _suspects.Push(rightSide);
                 rightSide = following;
             }
             else
@@ -270,17 +260,11 @@ internal sealed class TriangleMesh
                 int following = _previousOuter[leftSide];
                 SetTriangle(top, added, leftSide);
                 _isOuter[leftSide] = false;
-                _suspects.Push(leftSide);
                 leftSide = following;
             }
 
             _isOuter[top] = _isOuter[added] = false;
-            _suspects.Push(added);
             top = added ^ 1;
-
-            // Done here while there's little to undo. Waiting until the gap is full can give one point so many edges that it
-            // gets very slow.
-            SwapIllegal();
         }
 
         // nothing is left of the outside of a hull without triangles if both its sides were filled

@@ -493,6 +493,7 @@ public class TriangulateTests
     [InlineData("pie")]
     [InlineData("flat rings")]
     [InlineData("star")]
+    [InlineData("zigzag")]
     [InlineData("points on the edges of a square")]
     public void Steps_stay_in_proportion_to_the_points(string shape)
     {
@@ -506,6 +507,7 @@ public class TriangulateTests
             "pie" => [.. Enumerable.Range(0, size).Select(i => new Path64 { new(0, 0), OnCircle(2 * i, 2 * size), OnCircle((2 * i) + 1, 2 * size) })],
             "flat rings" => [.. Enumerable.Range(1, size).Select(i => i % 2 == 0 ? Flat(i) : new Path64(Flat(i).AsEnumerable().Reverse()))],
             "star" => [[.. Enumerable.Range(0, 4 * size).Select(i => OnCircle(i, 4 * size, 0.3 + (0.7 * (i * 7919 % 1000) / 1000)))]],
+            "zigzag" => [[.. Enumerable.Range(0, 2 * size).Select(Zig), .. Enumerable.Range(1, 2 * size).Select(i => Zig((2 * size) - i) + new Point64(-1_000_000, 0))]],
             _ => [[.. Enumerable.Range(0, 4 * size).Select(i => (i / size) switch
                 { 0 => new Point64(i, 0), 1 => new(size, i - size), 2 => new((3 * size) - i, size), _ => new(0, (4 * size) - i) })]],
         };
@@ -530,6 +532,8 @@ public class TriangulateTests
 
             return path;
         }
+
+        static Point64 Zig(int i) => new(i % 2 * -1_000_000, 10 * i);
 
         static Path64 Flat(long i) => [new(-100 * i, -101 * i), new(100 * i, 99 * i), new(100 * i, 101 * i), new(-100 * i, -99 * i)];
 
