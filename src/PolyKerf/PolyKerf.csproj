@@ -7,7 +7,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <PropertyGroup>
-    <Version>1.0.0-preview.1</Version>
+    <Version>1.0.0-preview.2</Version>
     <Authors>Ramazan ÇAKIR</Authors>
     <Copyright>Copyright (c) Angus Johnson 2010-2026 (Clipper2), Ramazan ÇAKIR 2026 (PolyKerf)</Copyright>
     <Description>Polygon clipping (union, difference, intersection, xor), offsetting, Minkowski sums and triangulation. A C# port of the C++ version of Clipper2.</Description>

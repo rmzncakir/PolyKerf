@@ -4,7 +4,11 @@
 
 Polygon clipping (union, difference, intersection), offsetting and triangulation for .NET.
 
-Version 1.0.0-preview.1 is a preview: names and signatures may still change before 1.0.0. It isn't on NuGet yet: the package is attached to the [release](https://github.com/rmzncakir/PolyKerf/releases) on GitHub.
+```
+dotnet add package PolyKerf --prerelease
+```
+
+Version 1.0.0-preview.2 is a preview: names and signatures may still change before 1.0.0. The [releases](https://github.com/rmzncakir/PolyKerf/releases) list what changed.
 
 PolyKerf is a C# port of [Clipper2](https://github.com/PolyClipping/Clipper2), whose own C# version is no longer maintained. It is a separate project and is not affiliated with Clipper2 or its authors. The algorithms, and most of the code, are Clipper2's, by Angus Johnson and its contributors. PolyKerf translates them, and its tests check input by input that the results equal those of the C++ version.
 

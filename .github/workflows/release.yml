@@ -1,10 +1,13 @@
 name: Release
 
 # Pushing a tag such as v1.0.0-preview.1 runs the tests, packs the library and saves a draft release with the
-# package. The version in the project file has to match the tag.
+# package. The version in the project file has to match the tag. Publishing that release sends its package to NuGet,
+# where a version can't be replaced or deleted.
 on:
   push:
     tags: ['v*']
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -15,6 +18,7 @@ env:
 
 jobs:
   test:
+    if: github.event_name == 'push'
     uses: ./.github/workflows/ci.yml
 
   release:
@@ -46,3 +50,42 @@ jobs:
           if [[ "$version" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" artifacts/package/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
             --title "PolyKerf $version" --notes "Notes to follow." "${flags[@]}"
+
+  nuget:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # for the login, which gets a key that is valid for an hour
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Get the package from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir artifacts/package --pattern '*.nupkg' --pattern '*.snupkg'
+          ls artifacts/package
+
+      - name: Log in to NuGet
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          # the account on NuGet has the same name as the one on GitHub
+          user: ${{ github.repository_owner }}
+
+      # this sends the symbols next to it too
+      - name: Send the package to NuGet
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push artifacts/package/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
