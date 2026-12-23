@@ -1,0 +1,96 @@
+name: Clipper2
+
+# Once a week, looks for changes to the C++ library of Clipper2 after the commit that PolyKerf follows. If there are any,
+# it runs the tests against the newest one and opens an issue. Translating them is still done by hand.
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      followed: ${{ steps.look.outputs.followed }}
+      newest: ${{ steps.look.outputs.newest }}
+      changes: ${{ steps.look.outputs.changes }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Look for changes
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          followed=$(grep ' CLIPPER2_COMMIT:' .github/workflows/ci.yml | grep -oE '[0-9a-f]{40}')
+          git clone -q --bare --filter=blob:none https://github.com/PolyClipping/Clipper2.git clipper2.git
+          changes=$(git -C clipper2.git log --date=short --format='%h %ad %s' "$followed..HEAD" -- CPP/Clipper2Lib)
+          newest=$(git -C clipper2.git log -1 --format=%H "$followed..HEAD" -- CPP/Clipper2Lib)
+
+          if [ -z "$newest" ]; then echo "Nothing new since $followed."; exit; fi
+          echo "$changes"
+
+          titles=$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 1000 --json title --jq '.[].title')
+          if grep -qF "${newest:0:8}" <<< "$titles"; then echo "There is an issue for this already."; exit; fi
+          {
+            echo "followed=$followed"
+            echo "newest=$newest"
+            echo "changes<<END"
+            echo "$changes"
+            echo "END"
+          } >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: look
+    if: needs.look.outputs.newest
+    uses: ./.github/workflows/ci.yml
+    with:
+      clipper2: ${{ needs.look.outputs.newest }}
+
+  report:
+    needs: [look, test]
+    if: always() && needs.look.outputs.newest
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+
+    steps:
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOLLOWED: ${{ needs.look.outputs.followed }}
+          NEWEST: ${{ needs.look.outputs.newest }}
+          CHANGES: ${{ needs.look.outputs.changes }}
+          RESULT: ${{ needs.test.result }}
+        run: |
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ "$RESULT" = success ]; then
+            tests="[The tests]($run) pass with the newest version too, so they see no difference in the results."
+          else
+            tests="[The tests]($run) don't pass with the newest version. Either results differ or it didn't build."
+          fi
+
+          # in a code block, names and numbers in the messages don't become mentions or links
+          {
+            echo "PolyKerf follows \`${FOLLOWED:0:8}\`. Since then these commits changed the C++ library:"
+            echo
+            sed 's/^/    /' <<< "$CHANGES"
+            echo
+            echo "[Compare](https://github.com/PolyClipping/Clipper2/compare/$FOLLOWED...$NEWEST)"
+            echo
+            echo "$tests"
+            echo
+            echo "Once they are translated, or turn out not to matter here, change \`CLIPPER2_COMMIT\` in ci.yml, and the commit in tests/oracle/README.md and the file headers."
+          } > issue.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Clipper2 has changed up to ${NEWEST:0:8}" --body-file issue.md
