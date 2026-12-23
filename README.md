@@ -1,5 +1,7 @@
 # PolyKerf
 
+[![Coverage](https://coveralls.io/repos/github/rmzncakir/PolyKerf/badge.svg?branch=main)](https://coveralls.io/github/rmzncakir/PolyKerf?branch=main)
+
 Polygon clipping (union, difference, intersection), offsetting and triangulation for .NET.
 
 Version 1.0.0-preview.1 is a preview: names and signatures may still change before 1.0.0. It isn't on NuGet yet: the package is attached to the [release](https://github.com/rmzncakir/PolyKerf/releases) on GitHub.
@@ -99,4 +101,4 @@ This covers the same region as one call if each path is a polygon that doesn't c
 
 [Boost Software License 1.0](https://github.com/rmzncakir/PolyKerf/blob/main/LICENSE), the license of Clipper2. The copyright notices of the original source files are kept in the files derived from them.
 
-The library has no dependencies. The tests use xunit.v3 (Apache-2.0) and NetTopologySuite (BSD-3-Clause), and the benchmarks use BenchmarkDotNet (MIT) and the Clipper2 package 2.0.0 (Boost Software License 1.0).
+The library has no dependencies. The tests use xunit.v3 (Apache-2.0), NetTopologySuite (BSD-3-Clause) and coverlet (MIT), and the benchmarks use BenchmarkDotNet (MIT) and the Clipper2 package 2.0.0 (Boost Software License 1.0).

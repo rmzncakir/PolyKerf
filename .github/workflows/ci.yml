@@ -67,3 +67,20 @@ jobs:
 
       - name: dotnet test in tr-TR
         run: dotnet test -c Release --no-build --culture tr-TR
+
+      # Not when release.yml calls this. Counting only the first hit keeps the random tests within their time limit, and
+      # Coveralls can't tell which folder the files in a cobertura report are in.
+      - name: Measure the coverage
+        if: matrix.os == 'ubuntu-latest' && !startsWith(github.ref, 'refs/tags/')
+        run: |
+          dotnet test -c Release --no-build --results-directory artifacts/coverage \
+            --coverlet --coverlet-single-hit --coverlet-output-format lcov
+          mv artifacts/coverage/coverage*.info artifacts/coverage/lcov.info
+
+      - name: Send the coverage to Coveralls
+        if: matrix.os == 'ubuntu-latest' && !startsWith(github.ref, 'refs/tags/')
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
+        with:
+          file: artifacts/coverage/lcov.info
+          format: lcov
+          fail-on-error: false

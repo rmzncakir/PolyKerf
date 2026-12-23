@@ -7,6 +7,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="coverlet.MTP" />
     <PackageReference Include="NetTopologySuite" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>

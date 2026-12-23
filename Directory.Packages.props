@@ -4,6 +4,7 @@
   </PropertyGroup>
   <!-- Test-only packages. The library itself has no runtime dependencies. -->
   <ItemGroup>
+    <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
     <PackageVersion Include="NetTopologySuite" Version="2.6.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
